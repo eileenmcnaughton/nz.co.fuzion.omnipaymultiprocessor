@@ -214,7 +214,7 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
     ]);
 
     $sent = $this->getRequestBodies();
-    $this->assertContains('RelatedTxAuthNo=4898041', $sent[1]);
+    $this->assertStringContainsString('RelatedTxAuthNo=4898041', $sent[1]);
   }
 
   /**
