@@ -269,6 +269,11 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
       //@todo - looks like invalid credit card numbers are winding up here too - we could handle separately by capturing that exception type - what is good fraud practice?
       return $this->handleError('error', 'unknown processor error ' . $this->_paymentProcessor['payment_processor_type'], [$e->getCode() => $e->getMessage()], $e->getCode(), 'Sorry, there was an error processing your payment. Please try again later.');
     }
+    // Only a redirect gets here. Omnipay 3 sends it but no longer exits
+    // (Omnipay 2 did), so end the request as CRM_Utils_System::redirect()
+    // does. This is outside the try block so that the exception civiExit()
+    // throws in tests is not handled as a processor error.
+    CRM_Utils_System::civiExit();
   }
 
   /**
