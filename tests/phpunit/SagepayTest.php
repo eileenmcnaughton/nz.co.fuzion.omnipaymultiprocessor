@@ -92,7 +92,7 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
     $this->setMockHttpResponse('SagepayOneOffPaymentSecret.txt');
     $transactionSecret = $this->getSagepayTransactionSecret();
 
-    $this->callAPISuccess('PaymentProcessor', 'pay', [
+    $this->payWithRedirect([
       'payment_processor_id' => $this->paymentProcessorID,
       'amount' => $this->_new['amount'],
       'qfKey' => $this->getQfKey(),
@@ -156,7 +156,7 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
     Contribution::update(FALSE)->addWhere('id', '=', $this->_contribution['id'])->setValues(['contribution_recur_id' => $contributionRecur['id']])->execute();
     $transactionSecret = $this->getSagepayTransactionSecret();
 
-    $this->callAPISuccess('PaymentProcessor', 'pay', [
+    $this->payWithRedirect([
       'payment_processor_id' => $this->paymentProcessorID,
       'amount' => $this->_new['amount'],
       'qfKey' => $this->getQfKey(),
@@ -215,6 +215,22 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
 
     $sent = $this->getRequestBodies();
     $this->assertContains('RelatedTxAuthNo=4898041', $sent[1]);
+  }
+
+  /**
+   * Pay through the processor, which redirects to Sage Pay and ends the request.
+   *
+   * @param array $params
+   */
+  private function payWithRedirect(array $params): void {
+    $this->expectOutputRegex('/Redirecting to/');
+    try {
+      Civi\Payment\System::singleton()->getById($this->paymentProcessorID)->doPayment($params);
+      $this->fail('doPayment() did not end the request after the redirect');
+    }
+    catch (CRM_Core_Exception_PrematureExitException $e) {
+      // CRM_Utils_System::civiExit() throws this in tests instead of exiting.
+    }
   }
 
 }
