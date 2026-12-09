@@ -1,0 +1,55 @@
+# Rebuild dist/civicrm-omnipay@*.phar when lib/civicrm-omnipay changes
+# (e.g. a merged Dependabot update to composer.lock) and open a PR with it.
+name: Build phar
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'lib/civicrm-omnipay/**'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Build on the lowest supported PHP version - composer.json pins platform.php to match.
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          tools: composer, box
+
+      - name: Check whether the phar matches composer.lock
+        id: check
+        run: |
+          if php lib/civicrm-omnipay/check-phar.php; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build phar
+        if: steps.check.outputs.stale == 'true'
+        run: |
+          git rm -q dist/civicrm-omnipay@*.phar
+          ./lib/civicrm-omnipay/lib.sh build clean
+          php lib/civicrm-omnipay/check-phar.php
+
+      - name: Open pull request
+        if: steps.check.outputs.stale == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: rebuild-phar
+          delete-branch: true
+          add-paths: dist
+          commit-message: Rebuild phar from lib/civicrm-omnipay/composer.lock
+          title: Rebuild phar
+          body: |
+            Rebuilt `dist/civicrm-omnipay@*.phar` from `lib/civicrm-omnipay/composer.lock`
+            by the `Build phar` workflow.
