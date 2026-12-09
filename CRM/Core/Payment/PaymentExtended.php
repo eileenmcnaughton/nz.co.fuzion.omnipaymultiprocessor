@@ -309,18 +309,130 @@ abstract class CRM_Core_Payment_PaymentExtended extends CRM_Core_Payment {
     }
     foreach ($this->history as $transaction) {
       $this->getLog()->debug('omnipay_http_request', [
-        'request' => (string) $transaction['request']->getBody(),
+        'request' => self::redactForLog((string) $transaction['request']->getBody()),
         'method' => $transaction['request']->getMethod(),
-        'url' => $transaction['request']->getRequestTarget(),
-        'headers' => $transaction['request']->getHeaders(),
+        'url' => self::redactForLog($transaction['request']->getRequestTarget()),
+        'headers' => self::redactHeadersForLog($transaction['request']->getHeaders()),
       ]);
       $this->getLog()->debug('omnipay_http_response', [
-        'response' => (string) $transaction['response']->getBody(),
+        'response' => self::redactForLog((string) $transaction['response']->getBody()),
       ]);
     }
     if ($isCleanupForSerialize) {
       $this->cleanupClassForSerialization();
     }
+  }
+
+  /**
+   * Remove credentials from http headers before they are logged.
+   *
+   * @param array $headers
+   *   Header name => array of values.
+   *
+   * @return array
+   */
+  public static function redactHeadersForLog(array $headers): array {
+    foreach (array_keys($headers) as $name) {
+      if (preg_match('/^(proxy-)?authorization$|^(set-)?cookie$|^x?-?api-key$/i', $name)) {
+        $headers[$name] = ['[redacted]'];
+      }
+    }
+    return $headers;
+  }
+
+  /**
+   * Remove card details and credentials from a request or response before it is logged.
+   *
+   * Gateways send JSON, form-encoded (key=value&...) or XML, so values are found by
+   * the field name in each of those formats. Card numbers keep their last 4 digits,
+   * security codes, passwords and tokens are removed. As a backstop any other run of
+   * 13-19 digits that passes the card number (Luhn) check is masked too.
+   *
+   * @param string $text
+   *
+   * @return string
+   */
+  public static function redactForLog(string $text): string {
+    // JSON - "key": "value" or "key": 123
+    $text = preg_replace_callback('/"([A-Za-z0-9_\-]+)"(\s*:\s*)("(?:[^"\\\\]|\\\\.)*"|-?\d+(?:\.\d+)?)/', function ($matches) {
+      $value = $matches[3][0] === '"' ? substr($matches[3], 1, -1) : $matches[3];
+      $redacted = self::redactValue($matches[1], $value);
+      return $redacted === NULL ? $matches[0] : '"' . $matches[1] . '"' . $matches[2] . '"' . $redacted . '"';
+    }, $text);
+    // Form-encoded / query string - key=value
+    $text = preg_replace_callback('/(^|[&?])([^=&?\s]+)=([^&\s]*)/', function ($matches) {
+      $redacted = self::redactValue(urldecode($matches[2]), urldecode($matches[3]));
+      return $redacted === NULL ? $matches[0] : $matches[1] . $matches[2] . '=' . $redacted;
+    }, $text);
+    // XML - <key>value</key> (with or without a namespace prefix)
+    $text = preg_replace_callback('/<(([A-Za-z0-9_\-]+:)?([A-Za-z0-9_\-]+))>([^<]*)<\/\1>/', function ($matches) {
+      $redacted = self::redactValue($matches[3], $matches[4]);
+      return $redacted === NULL ? $matches[0] : '<' . $matches[1] . '>' . $redacted . '</' . $matches[1] . '>';
+    }, $text);
+    // Backstop - anything else that looks like a card number.
+    return preg_replace_callback('/(?<!\d)\d{13,19}(?!\d)/', function ($matches) {
+      return self::isLuhnValid($matches[0]) ? self::maskCardNumber($matches[0]) : $matches[0];
+    }, $text);
+  }
+
+  /**
+   * Get the redacted version of a value, based on its field name.
+   *
+   * @param string $key
+   * @param string $value
+   *
+   * @return string|null
+   *   NULL if the value does not need redacting.
+   */
+  private static function redactValue(string $key, string $value): ?string {
+    $key = strtolower(preg_replace('/[^A-Za-z0-9]/', '', $key));
+    $cardNumberKeys = ['number', 'cardnumber', 'creditcardnumber', 'ewaycardnumber', 'acct', 'xcardnum', 'pan'];
+    $secretKeys = [
+      'cvv', 'cvv2', 'cvn', 'cv2', 'cvc', 'cvd', 'securitycode', 'cardcode', 'xcardcode', 'ewaycardcvn',
+      'password', 'pwd', 'signature', 'secret', 'clientsecret', 'accesstoken', 'refreshtoken', 'apikey',
+      'transactionkey', 'xtrankey', 'securitykey',
+    ];
+    if (in_array($key, $cardNumberKeys, TRUE)) {
+      return preg_match('/^\d{12,19}$/', $value) ? self::maskCardNumber($value) : '[redacted]';
+    }
+    if (in_array($key, $secretKeys, TRUE)) {
+      return '[redacted]';
+    }
+    return NULL;
+  }
+
+  /**
+   * Mask all but the last 4 digits of a card number.
+   *
+   * @param string $number
+   *
+   * @return string
+   */
+  private static function maskCardNumber(string $number): string {
+    return str_repeat('*', strlen($number) - 4) . substr($number, -4);
+  }
+
+  /**
+   * Does the number pass the Luhn check used for card numbers?
+   *
+   * @param string $number
+   *
+   * @return bool
+   */
+  private static function isLuhnValid(string $number): bool {
+    $sum = 0;
+    $digits = strrev($number);
+    for ($i = 0, $length = strlen($digits); $i < $length; $i++) {
+      $digit = (int) $digits[$i];
+      if ($i % 2) {
+        $digit *= 2;
+        if ($digit > 9) {
+          $digit -= 9;
+        }
+      }
+      $sum += $digit;
+    }
+    return $sum % 10 === 0;
   }
 
   /**
