@@ -175,13 +175,13 @@ abstract class CRM_Core_Payment_PaymentExtended extends CRM_Core_Payment {
     $test =  $this->_is_test ? '&action=preview' : '';
     if ($this->_component == "event") {
       return CRM_Utils_System::url('civicrm/event/register',
-        "reset=1&cc=fail&participantId={$participantID}&id={$eventID}{$test}&qfKey={$key}",
+        "reset=1&cc=fail&participantId={$participantID}&id={$eventID}{$test}&qfKey=" . urlencode((string) $key),
         TRUE, NULL, FALSE, TRUE
       );
     }
     else {
       return CRM_Utils_System::url('civicrm/contribute/transact',
-        "_qf_Main_display=1&cancel=1&qfKey={$key}{$test}",
+        "_qf_Main_display=1&cancel=1&qfKey=" . urlencode((string) $key) . $test,
         TRUE, NULL, FALSE, TRUE
       );
     }
