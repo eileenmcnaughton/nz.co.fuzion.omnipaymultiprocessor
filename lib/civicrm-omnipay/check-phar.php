@@ -54,13 +54,15 @@ function getPharVersion(string $path): string {
  * @param string $lockJson
  *
  * @return array
- *   Package name => version.
+ *   Package name => version, including the commit reference - packages on a
+ *   branch (e.g. dev-master) keep the same version when the commit changes.
  */
 function getPackageVersions(string $lockJson): array {
   $lock = json_decode($lockJson, TRUE, 512, JSON_THROW_ON_ERROR);
   $versions = [];
   foreach ($lock['packages'] as $package) {
-    $versions[$package['name']] = $package['version'];
+    $reference = $package['source']['reference'] ?? $package['dist']['reference'] ?? '';
+    $versions[$package['name']] = $package['version'] . ($reference ? ' (' . substr($reference, 0, 7) . ')' : '');
   }
   return $versions;
 }
