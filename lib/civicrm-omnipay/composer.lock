@@ -361,12 +361,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/eileenmcnaughton/omnipay-mercanet.git",
-                "reference": "f09d1463e2d42d3be318e63e34d194b1e370759f"
+                "reference": "2d38b1ebf446af7b8e1e221f7d1ca40363c0cb1e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/eileenmcnaughton/omnipay-mercanet/zipball/f09d1463e2d42d3be318e63e34d194b1e370759f",
-                "reference": "f09d1463e2d42d3be318e63e34d194b1e370759f",
+                "url": "https://api.github.com/repos/eileenmcnaughton/omnipay-mercanet/zipball/2d38b1ebf446af7b8e1e221f7d1ca40363c0cb1e",
+                "reference": "2d38b1ebf446af7b8e1e221f7d1ca40363c0cb1e",
                 "shasum": ""
             },
             "require": {
@@ -414,7 +414,7 @@
                 "issues": "https://github.com/eileenmcnaughton/omnipay-mercanet/issues",
                 "source": "https://github.com/eileenmcnaughton/omnipay-mercanet/tree/master"
             },
-            "time": "2020-12-07T03:36:21+00:00"
+            "time": "2026-12-09T10:26:48+00:00"
         },
         {
             "name": "guzzlehttp/guzzle",
