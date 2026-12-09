@@ -140,7 +140,12 @@ class api_PayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterfa
    * We send the amount for these, so it can't have been changed in the browser.
    */
   public function testPayRestTokenPurchaseAmountNotChecked(): void {
-    $result = $this->payRestCheckout('0.01', ['payment_action' => 'purchase']);
+    // As charged by Job.process_recurring - a purchase against a billing agreement.
+    $result = $this->payRestCheckout('0.01', [
+      'payment_action' => 'purchase',
+      'token' => 'B-2L159413TW638025H',
+      'PayerID' => NULL,
+    ]);
     $this->assertEquals('Completed', $result['payment_status']);
   }
 
