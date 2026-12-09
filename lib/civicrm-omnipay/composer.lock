@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "91b5db8d97564a3d789b88a05dc1cdcb",
+    "content-hash": "df52d848c43831a968b2a66e9231971e",
     "packages": [
         {
             "name": "alcohol/iso4217",
@@ -2161,6 +2161,124 @@
                 "source": "https://github.com/thephpleague/omnipay-worldpay/tree/v3.0.0"
             },
             "time": "2018-05-15T11:02:57+00:00"
+        },
+        {
+            "name": "payzum/omnipay-payzum",
+            "version": "v0.1.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/payzum-dev/omnipay-payzum.git",
+                "reference": "19a259aa1a46513731f6d590202554c29e61da0a"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/payzum-dev/omnipay-payzum/zipball/19a259aa1a46513731f6d590202554c29e61da0a",
+                "reference": "19a259aa1a46513731f6d590202554c29e61da0a",
+                "shasum": ""
+            },
+            "require": {
+                "omnipay/common": "^3.2",
+                "payzum/payzum-php": "^0.1",
+                "php": ">=8.1"
+            },
+            "require-dev": {
+                "omnipay/tests": "^4.1"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Omnipay\\Payzum\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Payzum",
+                    "homepage": "https://payzum.com"
+                }
+            ],
+            "description": "Payzum driver for the Omnipay payment processing library — accept crypto and stablecoin payments (USDC/USDT, multi-chain, non-custodial).",
+            "homepage": "https://github.com/payzum-dev/omnipay-payzum",
+            "keywords": [
+                "USDC",
+                "USDT",
+                "bitcoin",
+                "crypto",
+                "ethereum",
+                "gateway",
+                "merchant",
+                "omnipay",
+                "pay",
+                "payment",
+                "payzum",
+                "stablecoin"
+            ],
+            "support": {
+                "docs": "https://merchant.payzum.com/docs",
+                "issues": "https://github.com/payzum-dev/omnipay-payzum/issues",
+                "source": "https://github.com/payzum-dev/omnipay-payzum"
+            },
+            "time": "2026-09-02T20:39:40+00:00"
+        },
+        {
+            "name": "payzum/payzum-php",
+            "version": "v0.1.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/payzum-dev/payzum-php.git",
+                "reference": "73be26d2c1ec2a95fa0147056956cc0ec72e2ec7"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/payzum-dev/payzum-php/zipball/73be26d2c1ec2a95fa0147056956cc0ec72e2ec7",
+                "reference": "73be26d2c1ec2a95fa0147056956cc0ec72e2ec7",
+                "shasum": ""
+            },
+            "require": {
+                "ext-curl": "*",
+                "php": ">=8.1"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.3"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Payzum\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Payzum",
+                    "homepage": "https://payzum.com"
+                }
+            ],
+            "description": "Official PHP SDK for the Payzum crypto payment API — accept stablecoin and crypto payments, verify IPN webhooks.",
+            "homepage": "https://merchant.payzum.com",
+            "keywords": [
+                "USDC",
+                "USDT",
+                "bitcoin",
+                "crypto",
+                "ethereum",
+                "payment-gateway",
+                "payments",
+                "payzum",
+                "stablecoin"
+            ],
+            "support": {
+                "docs": "https://merchant.payzum.com/docs",
+                "issues": "https://github.com/payzum-dev/payzum-php/issues",
+                "source": "https://github.com/payzum-dev/payzum-php"
+            },
+            "time": "2026-12-02T12:54:10+00:00"
         },
         {
             "name": "phar-io/manifest",
@@ -4890,16 +5008,16 @@
         },
         {
             "name": "symfony/http-foundation",
-            "version": "v6.4.49",
+            "version": "v6.4.51",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/http-foundation.git",
-                "reference": "aed9ac2fe4eefa1d1b7fba04604db3a62a5f150b"
+                "reference": "5425eb83392d3badcaff9d17b8497d64769ea8ad"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/http-foundation/zipball/aed9ac2fe4eefa1d1b7fba04604db3a62a5f150b",
-                "reference": "aed9ac2fe4eefa1d1b7fba04604db3a62a5f150b",
+                "url": "https://api.github.com/repos/symfony/http-foundation/zipball/5425eb83392d3badcaff9d17b8497d64769ea8ad",
+                "reference": "5425eb83392d3badcaff9d17b8497d64769ea8ad",
                 "shasum": ""
             },
             "require": {
@@ -4947,7 +5065,7 @@
             "description": "Defines an object-oriented layer for the HTTP specification",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/http-foundation/tree/v6.4.49"
+                "source": "https://github.com/symfony/http-foundation/tree/v6.4.51"
             },
             "funding": [
                 {
@@ -4967,7 +5085,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-25T20:39:59+00:00"
+            "time": "2026-11-24T18:01:43+00:00"
         },
         {
             "name": "symfony/options-resolver",

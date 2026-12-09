@@ -46,7 +46,8 @@
     "hounddd/omnipay-systempay": "dev-master",
     "ext-json": "*",
     "omnipay/payfast": "^3.1",
-    "cloudcogsio/omnipay-powertranz-3ds2-gateway": "^1.0"
+    "cloudcogsio/omnipay-powertranz-3ds2-gateway": "^1.0",
+    "payzum/omnipay-payzum": "^0.1.1"
   },
   "replace": {
     "psr/log": "^1.0 || ^2.0 || ^3.0"
