@@ -9,6 +9,9 @@
  * @throws CRM_Core_Exception
  */
 function civicrm_api3_payment_processor_preapprove($params) {
+  // Preapproval happens before the contribution exists - the contribution
+  // is not something the caller should be specifying.
+  unset($params['contributionID']);
   $processor = Civi\Payment\System::singleton()->getById($params['payment_processor_id']);
   $processor->setPaymentProcessor(civicrm_api3('PaymentProcessor', 'getsingle', ['id' => $params['payment_processor_id']]));
   $result = $processor->doPreApproval($params);
