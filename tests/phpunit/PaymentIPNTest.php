@@ -153,6 +153,7 @@ class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterfac
     $payments = $this->getPayments($contributionID);
     $this->assertCount(1, $payments);
     $this->assertEquals(155, array_sum(array_column($payments, 'total_amount')));
+    $this->assertNotEmpty($payments[0]['trxn_date'], 'The payment should have a date.');
     $this->assertEquals('Completed', $this->getContributionStatus($contributionID));
   }
 

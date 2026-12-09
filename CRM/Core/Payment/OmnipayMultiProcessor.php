@@ -1072,6 +1072,7 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
         'contribution_id' => (int) $this->transaction_id,
         'total_amount' => $amount,
         'trxn_id' => $trxnReference,
+        'trxn_date' => date('YmdHis'),
         'payment_processor_id' => $paymentProcessorID,
       ])
       ->execute();
