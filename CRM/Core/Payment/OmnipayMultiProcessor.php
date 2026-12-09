@@ -938,7 +938,7 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
         $this->setContributionReference($response->getTransactionId(), 'strip');
       }
     }
-    catch (\Omnipay\Common\Exception\InvalidRequestException $e) {
+    catch (\CiviOmniPay\Omnipay\Common\Exception\InvalidRequestException $e) {
       // This contribution id retrieval might be a duplicate.
       $q = explode('/', CRM_Utils_Array::value(CRM_Core_Config::singleton()->userFrameworkURLVar, $_GET, ''));
       array_pop($q);
