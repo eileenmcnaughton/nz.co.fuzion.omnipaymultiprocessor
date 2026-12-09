@@ -1322,8 +1322,18 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
     return TRUE;
   }
 
-  public function cancelSubscription() {
-    // We take no action here - the key thing is that the contribution_recur record is updated.
+  /**
+   * Is there an option to notify the processor when cancelling a recurring contribution?
+   *
+   * No - recurring payments are triggered from CiviCRM so there is nothing to
+   * cancel at the processor; updating the contribution_recur record is enough.
+   * (There is deliberately no cancelSubscription() method - core's
+   * doCancelRecurring() treats that returning nothing as a failure.)
+   *
+   * @return bool
+   */
+  protected function supportsCancelRecurringNotifyOptional() {
+    return FALSE;
   }
 
   /**
