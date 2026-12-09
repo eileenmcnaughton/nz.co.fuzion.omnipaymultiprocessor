@@ -19,10 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Build on the lowest supported PHP version - composer.json pins platform.php to match.
+      # box needs PHP 8.2+. The packages are still chosen for the lowest supported PHP
+      # version, as lib/civicrm-omnipay/composer.json pins platform.php.
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.1'
+          php-version: '8.2'
           tools: composer, box
 
       - name: Check whether the phar matches composer.lock
