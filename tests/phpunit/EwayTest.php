@@ -5,7 +5,6 @@ use Civi\Test\HeadlessInterface;
 use Civi\Test\HookInterface;
 use Civi\Test\TransactionalInterface;
 use Civi\Api4\Contribution;
-use Civi\Api4\PriceSet;
 
 /**
  * FIXME - Add test description.
@@ -22,17 +21,11 @@ use Civi\Api4\PriceSet;
  * @group headless
  */
 class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface, HookInterface, TransactionalInterface {
-  use \Civi\Test\EntityTrait;
+  use \Civi\Test\ContributionPageTestTrait;
+  use \Civi\Test\FormTrait;
   use HttpClientTestTrait;
   use EwayRapidDirectTestTrait;
   use OmnipayTestTrait;
-
-  /**
-   * Parameters to use for submitting.
-   *
-   * @var array
-   */
-  protected $submitParams = [];
 
   /**
    * @return \Civi\Test\CiviEnvBuilder
@@ -69,24 +62,9 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
 
     $processor = $this->createTestProcessor('Eway_RapidDirect');
     $this->createContributionPage($processor);
+    $this->submitContributionPage($processor, FALSE);
 
-    civicrm_api3('ContributionPage', 'submit', $this->submitParams);
-    $outbound = $this->getRequestBodies();
-
-    $contribution = Contribution::get(FALSE)
-      ->addWhere('contribution_page_id', '=', $this->getTestEntityID('ContributionPage'))
-      ->addWhere('contribution_status_id:name', '=', 'Completed')
-      ->execute()->single();
-
-    $invoiceDescription = substr($contribution['contact_id'] . '-' . $contribution['id'] . '-Help Support CiviCRM!', 0, 24);
-    // Ouch - I merged https://github.com/eileenmcnaughton/nz.co.fuzion.omnipaymultiprocessor/pull/233
-    // without realising that it removes a feature - ie having the numbers that
-    // an admin would want to use to do lookups front & centre.
-    // For now I will make the test work.
-    $invoiceDescription = 'Online Contribution: Help Support CiviCRM!';
-    $this->assertEquals('{"DeviceID":"https:\/\/github.com\/adrianmacneil\/omnipay","CustomerIP":"127.0.0.1","PartnerID":null,"ShippingMethod":null,"Customer":{"Title":null,"FirstName":"","LastName":"","CompanyName":"","Street1":"","Street2":"","City":"","State":"","PostalCode":"","Country":"","Email":"anthony_anderson@civicrm.org","Phone":"","CardDetails":{"Name":"","ExpiryMonth":"09","ExpiryYear":"30","CVN":234,"Number":"41111111111111111"}},"ShippingAddress":{"FirstName":"","LastName":"","Street1":null,"Street2":null,"City":null,"State":null,"Country":"","PostalCode":null,"Phone":null},"TransactionType":"Purchase","Payment":{"TotalAmount":10000,"InvoiceNumber":"' . $contribution['id'] . '","InvoiceDescription":"' . $invoiceDescription . '","CurrencyCode":"USD","InvoiceReference":null},"Method":"ProcessPayment"}',
-      $outbound[0]);
-
+    $this->assertEquals($this->getRequest($this->getCompletedContribution(), FALSE), $this->getRequestBodies()[0]);
   }
 
   /**
@@ -106,90 +84,83 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
   }
 
   /**
-   * Test submitting a contribution page for a single payment.
+   * Test submitting a contribution page using Eway client side encryption.
    */
-  public function testSubmitContributionPageEncrypted() {
+  public function testSubmitContributionPageEncrypted(): void {
     $this->addMockTokenResponse();
     Civi::$statics['Omnipay_Test_Config'] = ['client' => $this->getHttpClient()];
 
-    $processor = $this->createTestProcessor('Eway_RapidDirect');
-    $this->createContributionPage($processor, TRUE);
+    // Setting the public key (signature) turns on client side encryption, so the
+    // encrypted card details are not validated as a card number on the form.
+    $processor = $this->createTestProcessor('Eway_RapidDirect', ['signature' => 'eway_public_key']);
+    $this->createContributionPage($processor);
+    $this->submitContributionPage($processor, TRUE);
 
-    civicrm_api3('ContributionPage', 'submit', $this->submitParams);
-    $outbound = $this->getRequestBodies();
-
-    $contribution = Contribution::get(FALSE)
-      ->addWhere('contribution_page_id', '=', $this->getTestEntityID('ContributionPage'))
-      ->addWhere('contribution_status_id:name', '=', 'Completed')
-      ->execute()->single();
-
-    $invoiceDescription = 'Online Contribution: Help Support CiviCRM!';
-
-    $this->assertEquals($this->getRequest($contribution, $invoiceDescription),
-      $outbound[0]);
-
+    $this->assertEquals($this->getRequest($this->getCompletedContribution(), TRUE), $this->getRequestBodies()[0]);
   }
 
   /**
-   * @param $processor
+   * Create a contribution page using the processor, with an 'other amount' field.
+   *
+   * @param array $processor
+   */
+  protected function createContributionPage(array $processor): void {
+    $this->contributionPageQuickConfigCreate([
+      'title' => 'Help Support CiviCRM!',
+      'frontend_title' => 'Help Support CiviCRM!',
+      'currency' => 'USD',
+      'payment_processor' => [$processor['id']],
+    ], [], FALSE, FALSE, FALSE);
+  }
+
+  /**
+   * Submit the contribution page through the Main and Confirm forms.
+   *
+   * @param array $processor
    * @param bool $isEncrypted
+   */
+  protected function submitContributionPage(array $processor, bool $isEncrypted): void {
+    $this->submitOnlineContributionForm([
+      'price_' . $this->ids['PriceField']['other_amount'] => 100,
+      'email-' . CRM_Core_BAO_LocationType::getBilling() => 'anthony_anderson@civicrm.org',
+      'payment_processor_id' => $processor['id'],
+      'credit_card_number' => $this->getCardNumber($isEncrypted),
+      'credit_card_type' => 'Visa',
+      'credit_card_exp_date' => ['M' => 9, 'Y' => 2030],
+      'cvv2' => $this->getCvv($isEncrypted),
+    ], $this->getContributionPageID('QuickConfig'));
+  }
+
+  /**
+   * Get the contribution completed by submitting the page.
    *
    * @return array
    */
-  protected function createContributionPage($processor, $isEncrypted = FALSE) {
-    $processorID = $processor['id'];
-
-    // submit form values
-    $priceSet = PriceSet::get(FALSE)
-      ->addWhere('name', '=', 'default_contribution_amount')
+  protected function getCompletedContribution(): array {
+    return Contribution::get(FALSE)
+      ->addWhere('contribution_page_id', '=', $this->getContributionPageID('QuickConfig'))
+      ->addWhere('contribution_status_id:name', '=', 'Completed')
       ->execute()->single();
-
-    $contributionPageParams = [
-      'title' => 'Help Support CiviCRM!',
-      'financial_type_id:name' => 'Donation',
-      'is_monetary' => TRUE,
-      'is_pay_later' => 1,
-      'pay_later_text' => 'I will send payment by check',
-      'pay_later_receipt' => 'This is a pay later reciept',
-      'is_allow_other_amount' => 1,
-      'min_amount' => 10.00,
-      'max_amount' => 10000.00,
-      'goal_amount' => 100000.00,
-      'is_email_receipt' => 1,
-      'is_active' => 1,
-      'amount_block_is_active' => 1,
-      'currency' => 'USD',
-      'is_billing_required' => 0,
-      'payment_processor' => [$processorID],
-    ];
-    $contributionPageResult = $this->createTestEntity('ContributionPage', $contributionPageParams);
-    CRM_Price_BAO_PriceSet::addTo('civicrm_contribution_page', $contributionPageResult['id'], $priceSet['id']);
-    $this->submitParams = [
-      'id' => $contributionPageResult['id'],
-      'email-5' => 'anthony_anderson@civicrm.org',
-      'payment_processor_id' => $processorID,
-      'price_1' => 100,
-      'description' => 'Online Contribution: Help Support CiviCRM!',
-      'credit_card_number' => $this->getCardNumber($isEncrypted),
-      'credit_card_exp_date' => ['M' => 9, 'Y' => 2030],
-      'cvv2' =>$this->getCvv($isEncrypted),
-    ];
-    return [$contributionPageResult, $priceSet];
   }
 
   /**
-   * @param $isEncrypted
+   * @param bool $isEncrypted
    *
-   * @return int
+   * @return string
    */
-  protected function getCardNumber($isEncrypted) {
+  protected function getCardNumber(bool $isEncrypted): string {
     if (!$isEncrypted) {
-      return '41111111111111111';
+      return '4111111111111111';
     }
     return 'eCrypted:ifA9U09ajEn++sMKdlWstGzIhA9Y7eqTFLzbNa5albBgL16iYQU7cKa0VHBrBUtBE1tmSFG9K7rlxhUFWIpO+OY36M1eI+cY2wSNbPBKUcdrkjFvdcLQTkSvqrfucKXXrM8T4Fcp5zpJoko8EICOcuWQIklT5Z0Ft2oUy6xYDvmSa2m+dywleZBSuLrxeYf+BKTVDCU+UMJsk70MqS3AgByOW5sFBLvhwbfDdxp8eWcAq4cPw7tTos3NobcndSSy2S1DhKrx6dlDVxPSLla0VGe2jDoopulDjTlub1E5dpvdCVFd2tv36A1YGvKI1To1RUyEk91+HzFoA==';
   }
 
-  protected function getCvv($isEncrypted) {
+  /**
+   * @param bool $isEncrypted
+   *
+   * @return int|string
+   */
+  protected function getCvv(bool $isEncrypted) {
     if (!$isEncrypted) {
       return 234;
     }
@@ -197,22 +168,23 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
   }
 
   /**
-   * @param $contribution
-   * @param $invoiceDescription
+   * Get the request we expect to be sent to Eway.
+   *
+   * The invoice description is the page title - which is what the Confirm
+   * form passes to the processor as the description.
+   *
+   * @param array $contribution
+   * @param bool $isEncrypted
+   *
    * @return string
    */
-  protected function getRequest($contribution, $invoiceDescription) {
-    $cvvString = $this->getCvv(TRUE);
-    if (!is_numeric($cvvString)) {
-      $cvvString = '"' . addslashes($cvvString) . '"';
-    }
-    else {
-      $cvvString = $cvvString;
-    }
-    $response = '{"DeviceID":"https:\/\/github.com\/adrianmacneil\/omnipay","CustomerIP":"127.0.0.1","PartnerID":null,"ShippingMethod":null,"Customer":{"Title":null,"FirstName":"","LastName":"","CompanyName":"","Street1":"","Street2":"","City":"","State":"","PostalCode":"","Country":"","Email":"anthony_anderson@civicrm.org","Phone":"","CardDetails":{"Name":"","ExpiryMonth":"09","ExpiryYear":"30","CVN":'
+  protected function getRequest(array $contribution, bool $isEncrypted): string {
+    $cvv = $this->getCvv($isEncrypted);
+    $cvvString = is_numeric($cvv) ? $cvv : '"' . addslashes($cvv) . '"';
+    return '{"DeviceID":"https:\/\/github.com\/adrianmacneil\/omnipay","CustomerIP":"127.0.0.1","PartnerID":null,"ShippingMethod":null,"Customer":{"Title":null,"FirstName":"","LastName":"","CompanyName":"","Street1":"","Street2":"","City":"","State":"","PostalCode":"","Country":"","Email":"anthony_anderson@civicrm.org","Phone":"","CardDetails":{"Name":"","ExpiryMonth":"09","ExpiryYear":"30","CVN":'
       . $cvvString . ',"Number":"'
-      . $this->getCardNumber(TRUE)
-      . '"}},"ShippingAddress":{"FirstName":"","LastName":"","Street1":null,"Street2":null,"City":null,"State":null,"Country":"","PostalCode":null,"Phone":null},"TransactionType":"Purchase","Payment":{"TotalAmount":10000,"InvoiceNumber":"' . $contribution['id'] . '","InvoiceDescription":"' . $invoiceDescription . '","CurrencyCode":"USD","InvoiceReference":null},"Method":"ProcessPayment"}';
-    return $response;
+      . $this->getCardNumber($isEncrypted)
+      . '"}},"ShippingAddress":{"FirstName":"","LastName":"","Street1":null,"Street2":null,"City":null,"State":null,"Country":"","PostalCode":null,"Phone":null},"TransactionType":"Purchase","Payment":{"TotalAmount":10000,"InvoiceNumber":"' . $contribution['id'] . '","InvoiceDescription":"Help Support CiviCRM!","CurrencyCode":"USD","InvoiceReference":null},"Method":"ProcessPayment"}';
   }
+
 }

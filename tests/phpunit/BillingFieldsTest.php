@@ -48,6 +48,8 @@ class BillingFieldsTest extends TestCase implements HeadlessInterface, HookInter
     $this->processor = $this->createTestProcessor('SagePay_Server', [
       'user_name' => 'sagepay_user',
       'name' => 'SagePay',
+      // Sage Pay Server has no password field.
+      'password' => NULL,
     ]);
   }
 

@@ -62,6 +62,8 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
     $this->paymentProcessorID = (int) $this->createTestProcessor('SagePay_Server', [
       'name' => 'SagePay_Server',
       'user_name' => 'abc',
+      // Sage Pay Server has no password field.
+      'password' => NULL,
     ])['id'];
 
     $this->_contribution = $this->createTestEntity('Contribution', [
