@@ -127,9 +127,10 @@ class api_PayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterfa
       $this->fail('A payment for less than the requested amount should not succeed');
     }
     catch (CRM_Core_Exception $e) {
-      $this->assertCount(1, \Civi\Api4\SystemLog::get(FALSE)
-        ->addWhere('message', '=', 'payment amount does not match the amount requested')
-        ->execute());
+      $this->assertEquals(1, CRM_Core_DAO::singleValueQuery(
+        'SELECT COUNT(*) FROM civicrm_system_log WHERE message = %1',
+        [1 => ['payment amount does not match the amount requested', 'String']]
+      ));
     }
   }
 
