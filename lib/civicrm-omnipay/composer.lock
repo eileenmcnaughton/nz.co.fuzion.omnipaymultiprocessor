@@ -1580,16 +1580,16 @@
         },
         {
             "name": "omnipay/mollie",
-            "version": "v5.5.0",
+            "version": "v5.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/omnipay-mollie.git",
-                "reference": "e9231442b67315017ec14ae3b0e13ff619276fd8"
+                "reference": "6e9366893e012fd64615dc6ad365750b0cba91e9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/omnipay-mollie/zipball/e9231442b67315017ec14ae3b0e13ff619276fd8",
-                "reference": "e9231442b67315017ec14ae3b0e13ff619276fd8",
+                "url": "https://api.github.com/repos/thephpleague/omnipay-mollie/zipball/6e9366893e012fd64615dc6ad365750b0cba91e9",
+                "reference": "6e9366893e012fd64615dc6ad365750b0cba91e9",
                 "shasum": ""
             },
             "require": {
@@ -1641,7 +1641,7 @@
             ],
             "support": {
                 "issues": "https://github.com/thephpleague/omnipay-mollie/issues",
-                "source": "https://github.com/thephpleague/omnipay-mollie/tree/v5.5.0"
+                "source": "https://github.com/thephpleague/omnipay-mollie/tree/v5.6.0"
             },
             "funding": [
                 {
@@ -1649,7 +1649,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2022-06-28T18:26:20+00:00"
+            "time": "2026-02-03T09:19:50+00:00",
+            "published-time": "2026-04-24T13:38:29+00:00"
         },
         {
             "name": "omnipay/payfast",
