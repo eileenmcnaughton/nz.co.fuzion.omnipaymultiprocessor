@@ -15,7 +15,7 @@ To use the PHAR library, register via Pathload:
 
 ```php
 pathload()->addSearchDir(__DIR__ . '/dist');
-pathload()->addNamespace('civicrm-omnipay@6', ['CiviOmniPay\\']);
+pathload()->addNamespace('civicrm-omnipay@8', ['CiviOmniPay\\']);
 ```
 
 When any classes from `CiviOmniPay\\` are used, the PHAR file is mounted.  Within
@@ -30,7 +30,7 @@ To add, remove, or update the packages within `civicrm-omnipay.phar`, you can us
 ```bash
 cd lib/civicrm-omnipay
 composer update foo/bar
-compsoer remove baz/quux
+composer remove baz/quux
 composer require whiz/bang
 ```
 
@@ -43,7 +43,7 @@ When you test the new libraries, you may find that you need to fine-tune:
 
 ## Building
 
-The `ctrl.sh` script will run `composer` and `box` to produce a suitable PHAR.
+The `lib.sh` script will run `composer` and `box` to produce a suitable PHAR.
 
 > TIP: This will also leave an extra folder called `vendor/` that contains the original files.
 > If you use an IDE like PhpStorm, then the folder will create extra noise

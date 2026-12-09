@@ -60,8 +60,10 @@ note - Mercanet does not support '-' characters in this prefix. Untested on othe
 
 ## Adding support for new payment gateways
 
-* Update `composer.json` with the required Omnipay package for your payment processor
-  and run composer update.
+* Add the required Omnipay package for your payment processor to the bundled library
+  (`cd lib/civicrm-omnipay && composer require vendor/package`) and rebuild the phar in
+  `dist/` - see `lib/civicrm-omnipay/README.md`. The extension loads its libraries from
+  that phar, not from a `vendor` directory.
 * Add a new `mgd` file in the `Metadata` directory.
 
 ## Developer help
