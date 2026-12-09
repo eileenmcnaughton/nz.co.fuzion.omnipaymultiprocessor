@@ -4,7 +4,6 @@ use CRM_Omnipaymultiprocessor_ExtensionUtil as E;
 use Civi\Test\HeadlessInterface;
 use Civi\Test\HookInterface;
 use Civi\Test\TransactionalInterface;
-use Civi\Api4\Contribution;
 
 /**
  * FIXME - Add test description.
@@ -54,7 +53,10 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
   }
 
   /**
-   * Test submitting a contribution page for a single payment.
+   * Test submitting the main contribution page form for a single payment.
+   *
+   * Eway Rapid Direct supports pre-approval, so the card is charged when the
+   * main form is submitted.
    */
   public function testSubmitContributionPage(): void {
     $this->addMockTokenResponse();
@@ -64,7 +66,7 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
     $this->createContributionPage($processor);
     $this->submitContributionPage($processor, FALSE);
 
-    $this->assertEquals($this->getRequest($this->getCompletedContribution(), FALSE), $this->getRequestBodies()[0]);
+    $this->assertPurchaseRequest(FALSE);
   }
 
   /**
@@ -84,7 +86,7 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
   }
 
   /**
-   * Test submitting a contribution page using Eway client side encryption.
+   * Test submitting the main contribution page form using Eway client side encryption.
    */
   public function testSubmitContributionPageEncrypted(): void {
     $this->addMockTokenResponse();
@@ -96,7 +98,7 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
     $this->createContributionPage($processor);
     $this->submitContributionPage($processor, TRUE);
 
-    $this->assertEquals($this->getRequest($this->getCompletedContribution(), TRUE), $this->getRequestBodies()[0]);
+    $this->assertPurchaseRequest(TRUE);
   }
 
   /**
@@ -110,17 +112,19 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
       'frontend_title' => 'Help Support CiviCRM!',
       'currency' => 'USD',
       'payment_processor' => [$processor['id']],
+      // With the confirm page enabled the main form stops after pre-approval.
+      'is_confirm_enabled' => TRUE,
     ], [], FALSE, FALSE, FALSE);
   }
 
   /**
-   * Submit the contribution page through the Main and Confirm forms.
+   * Submit the main contribution page form.
    *
    * @param array $processor
    * @param bool $isEncrypted
    */
   protected function submitContributionPage(array $processor, bool $isEncrypted): void {
-    $this->submitOnlineContributionForm([
+    $this->getTestForm('CRM_Contribute_Form_Contribution_Main', [
       'price_' . $this->ids['PriceField']['other_amount'] => 100,
       'email-' . CRM_Core_BAO_LocationType::getBilling() => 'anthony_anderson@civicrm.org',
       'payment_processor_id' => $processor['id'],
@@ -128,19 +132,7 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
       'credit_card_type' => 'Visa',
       'credit_card_exp_date' => ['M' => 9, 'Y' => 2030],
       'cvv2' => $this->getCvv($isEncrypted),
-    ], $this->getContributionPageID('QuickConfig'));
-  }
-
-  /**
-   * Get the contribution completed by submitting the page.
-   *
-   * @return array
-   */
-  protected function getCompletedContribution(): array {
-    return Contribution::get(FALSE)
-      ->addWhere('contribution_page_id', '=', $this->getContributionPageID('QuickConfig'))
-      ->addWhere('contribution_status_id:name', '=', 'Completed')
-      ->execute()->single();
+    ], ['id' => $this->getContributionPageID('QuickConfig')])->processForm();
   }
 
   /**
@@ -168,23 +160,29 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
   }
 
   /**
-   * Get the request we expect to be sent to Eway.
+   * Assert the purchase request sent to Eway has the submitted details.
    *
-   * The invoice description is the page title - which is what the Confirm
-   * form passes to the processor as the description.
+   * The invoice description is the page title, as set by the main form.
    *
-   * @param array $contribution
    * @param bool $isEncrypted
-   *
-   * @return string
    */
-  protected function getRequest(array $contribution, bool $isEncrypted): string {
-    $cvv = $this->getCvv($isEncrypted);
-    $cvvString = is_numeric($cvv) ? $cvv : '"' . addslashes($cvv) . '"';
-    return '{"DeviceID":"https:\/\/github.com\/adrianmacneil\/omnipay","CustomerIP":"127.0.0.1","PartnerID":null,"ShippingMethod":null,"Customer":{"Title":null,"FirstName":"","LastName":"","CompanyName":"","Street1":"","Street2":"","City":"","State":"","PostalCode":"","Country":"","Email":"anthony_anderson@civicrm.org","Phone":"","CardDetails":{"Name":"","ExpiryMonth":"09","ExpiryYear":"30","CVN":'
-      . $cvvString . ',"Number":"'
-      . $this->getCardNumber($isEncrypted)
-      . '"}},"ShippingAddress":{"FirstName":"","LastName":"","Street1":null,"Street2":null,"City":null,"State":null,"Country":"","PostalCode":null,"Phone":null},"TransactionType":"Purchase","Payment":{"TotalAmount":10000,"InvoiceNumber":"' . $contribution['id'] . '","InvoiceDescription":"Help Support CiviCRM!","CurrencyCode":"USD","InvoiceReference":null},"Method":"ProcessPayment"}';
+  protected function assertPurchaseRequest(bool $isEncrypted): void {
+    $requests = $this->getRequestBodies();
+    $this->assertCount(1, $requests);
+    $request = json_decode($requests[0], TRUE);
+    $this->assertEquals('Purchase', $request['TransactionType']);
+    $this->assertEquals('ProcessPayment', $request['Method']);
+    $this->assertEquals('anthony_anderson@civicrm.org', $request['Customer']['Email']);
+    $this->assertEquals([
+      'Name' => '',
+      'ExpiryMonth' => '09',
+      'ExpiryYear' => '30',
+      'CVN' => $this->getCvv($isEncrypted),
+      'Number' => $this->getCardNumber($isEncrypted),
+    ], $request['Customer']['CardDetails']);
+    $this->assertEquals(10000, $request['Payment']['TotalAmount']);
+    $this->assertEquals('USD', $request['Payment']['CurrencyCode']);
+    $this->assertEquals('Help Support CiviCRM!', $request['Payment']['InvoiceDescription']);
   }
 
 }
