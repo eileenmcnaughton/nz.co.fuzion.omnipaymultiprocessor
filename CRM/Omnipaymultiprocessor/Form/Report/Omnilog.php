@@ -66,6 +66,9 @@ class CRM_Omnipaymultiprocessor_Form_Report_Omnilog extends CRM_Extendedreport_F
   }
 
   protected function alterDisplayDecodeJson($value) {
+    // The log holds values from requests & gateway responses - escape them before adding our own markup.
+    // Quotes are left alone so the replacements below still match.
+    $value = htmlspecialchars((string) $value, ENT_NOQUOTES);
     $formatted = '<pre>' . str_replace(['\r\n', '\"', '{', '}', '\/', '},'], ['<br>', '&quot', '{<br>&nbsp', '<br>}', '/', '},<br>'], $value) . '</pre>';
     return str_replace('&quot,', '&quot,<br>', $formatted);
   }
