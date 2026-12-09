@@ -4,7 +4,7 @@ use Civi\Test\HeadlessInterface;
 use Civi\Test\HookInterface;
 use Civi\Test\TransactionalInterface;
 use PHPUnit\Framework\TestCase;
-use Civi\Test\Api3TestTrait;
+use Civi\Test\EntityTrait;
 
 /**
  * Sage pay tests for one-off payment.
@@ -12,8 +12,9 @@ use Civi\Test\Api3TestTrait;
  * @group headless
  */
 class BillingFieldsTest extends TestCase implements HeadlessInterface, HookInterface, TransactionalInterface {
-  use Api3TestTrait;
+  use EntityTrait;
   use HttpClientTestTrait;
+  use OmnipayTestTrait;
 
   protected $processor;
 
@@ -44,16 +45,9 @@ class BillingFieldsTest extends TestCase implements HeadlessInterface, HookInter
   public function setUp():void {
     parent::setUp();
 
-    $paymentProcessorID = (int) $this->callAPISuccess('PaymentProcessor', 'create', [
-      'payment_processor_type_id' => 'omnipay_SagePay_Server',
+    $this->processor = $this->createTestProcessor('SagePay_Server', [
       'user_name' => 'sagepay_user',
-      'is_test' => 1,
       'name' => 'SagePay',
-      'sequential' => 1,
-    ])['values'][0]['id'];
-
-    $this->processor = $this->callAPISuccess('PaymentProcessor', 'getsingle', [
-      'id' => $paymentProcessorID,
     ]);
   }
 

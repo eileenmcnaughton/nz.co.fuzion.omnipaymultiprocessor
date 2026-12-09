@@ -4,6 +4,8 @@ use CRM_Omnipaymultiprocessor_ExtensionUtil as E;
 use Civi\Test\HeadlessInterface;
 use Civi\Test\HookInterface;
 use Civi\Test\TransactionalInterface;
+use Civi\Api4\Contribution;
+use Civi\Api4\PriceSet;
 
 /**
  * FIXME - Add test description.
@@ -20,7 +22,7 @@ use Civi\Test\TransactionalInterface;
  * @group headless
  */
 class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface, HookInterface, TransactionalInterface {
-  use \Civi\Test\Api3TestTrait;
+  use \Civi\Test\EntityTrait;
   use HttpClientTestTrait;
   use EwayRapidDirectTestTrait;
   use OmnipayTestTrait;
@@ -68,10 +70,13 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
     $processor = $this->createTestProcessor('Eway_RapidDirect');
     $this->createContributionPage($processor);
 
-    $this->callAPISuccess('contribution_page', 'submit', $this->submitParams);
+    civicrm_api3('ContributionPage', 'submit', $this->submitParams);
     $outbound = $this->getRequestBodies();
 
-    $contribution = $this->callAPISuccessGetSingle('Contribution', ['payment_processor_id' => $processor['id'], 'contribution_status_id' => 'Completed']);
+    $contribution = Contribution::get(FALSE)
+      ->addWhere('contribution_page_id', '=', $this->getTestEntityID('ContributionPage'))
+      ->addWhere('contribution_status_id:name', '=', 'Completed')
+      ->execute()->single();
 
     $invoiceDescription = substr($contribution['contact_id'] . '-' . $contribution['id'] . '-Help Support CiviCRM!', 0, 24);
     // Ouch - I merged https://github.com/eileenmcnaughton/nz.co.fuzion.omnipaymultiprocessor/pull/233
@@ -110,10 +115,13 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
     $processor = $this->createTestProcessor('Eway_RapidDirect');
     $this->createContributionPage($processor, TRUE);
 
-    $this->callAPISuccess('contribution_page', 'submit', $this->submitParams);
+    civicrm_api3('ContributionPage', 'submit', $this->submitParams);
     $outbound = $this->getRequestBodies();
 
-    $contribution = $this->callAPISuccessGetSingle('Contribution', ['payment_processor_id' => $processor['id'], 'contribution_status_id' => 'Completed']);
+    $contribution = Contribution::get(FALSE)
+      ->addWhere('contribution_page_id', '=', $this->getTestEntityID('ContributionPage'))
+      ->addWhere('contribution_status_id:name', '=', 'Completed')
+      ->execute()->single();
 
     $invoiceDescription = 'Online Contribution: Help Support CiviCRM!';
 
@@ -132,14 +140,15 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
     $processorID = $processor['id'];
 
     // submit form values
-    $priceSet = $this->callAPISuccess('price_set', 'getsingle', ['name' => 'default_contribution_amount']);
+    $priceSet = PriceSet::get(FALSE)
+      ->addWhere('name', '=', 'default_contribution_amount')
+      ->execute()->single();
 
     $contributionPageParams = [
       'title' => 'Help Support CiviCRM!',
-      'financial_type_id' => 1,
+      'financial_type_id:name' => 'Donation',
       'is_monetary' => TRUE,
       'is_pay_later' => 1,
-      'is_quick_config' => TRUE,
       'pay_later_text' => 'I will send payment by check',
       'pay_later_receipt' => 'This is a pay later reciept',
       'is_allow_other_amount' => 1,
@@ -151,10 +160,9 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
       'amount_block_is_active' => 1,
       'currency' => 'USD',
       'is_billing_required' => 0,
-      'price_set_id' => $priceSet['id'],
-      'payment_processor' => $processorID,
+      'payment_processor' => [$processorID],
     ];
-    $contributionPageResult = $this->callAPISuccess('contribution_page', 'create', $contributionPageParams);
+    $contributionPageResult = $this->createTestEntity('ContributionPage', $contributionPageParams);
     CRM_Price_BAO_PriceSet::addTo('civicrm_contribution_page', $contributionPageResult['id'], $priceSet['id']);
     $this->submitParams = [
       'id' => $contributionPageResult['id'],

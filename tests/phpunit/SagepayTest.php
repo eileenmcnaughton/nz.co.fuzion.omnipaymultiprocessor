@@ -6,7 +6,7 @@ use Civi\Test\HookInterface;
 use Civi\Test\TransactionalInterface;
 use CiviOmniPay\GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
-use Civi\Test\Api3TestTrait;
+use Civi\Test\EntityTrait;
 use Civi\Api4\ContributionRecur;
 use Civi\Api4\Contribution;
 
@@ -16,8 +16,9 @@ use Civi\Api4\Contribution;
  * @group headless
  */
 class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, TransactionalInterface {
-  use Api3TestTrait;
+  use EntityTrait;
   use HttpClientTestTrait;
+  use OmnipayTestTrait;
   use SagepayTestTrait;
 
   /**
@@ -26,8 +27,6 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
    * @var int
    */
   protected $paymentProcessorID;
-
-  private mixed $ids;
 
   private mixed $_contribution;
 
@@ -60,22 +59,18 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
       'contact_type' => 'Individual',
     ])->execute()->first()['id'];
 
-    $this->paymentProcessorID = (int) $this->callAPISuccess('PaymentProcessor', 'create', [
-      'payment_processor_type_id' => 'omnipay_SagePay_Server',
+    $this->paymentProcessorID = (int) $this->createTestProcessor('SagePay_Server', [
       'name' => 'SagePay_Server',
       'user_name' => 'abc',
-      'is_test' => 1,
-      'sequential' => 1,
-    ])['values'][0]['id'];
+    ])['id'];
 
-    $this->_contribution = $this->callAPISuccess('Contribution', 'create', [
+    $this->_contribution = $this->createTestEntity('Contribution', [
       'contact_id' => $this->ids['Contact']['individual'],
-      'contribution_status_id' => 'Pending',
-      'financial_type_id' => 'Donation',
+      'contribution_status_id:name' => 'Pending',
+      'financial_type_id:name' => 'Donation',
       'receive_date' => 'today',
       'total_amount' => $this->_new['amount'],
-      'sequential' => 1,
-    ])['values'][0];
+    ]);
   }
 
   /**
@@ -105,11 +100,10 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
       'description' => '',
     ]);
 
-    $contribution = $this->callAPISuccess('Contribution', 'get', [
-      'return' => ['trxn_id'],
-      'contact_id' => $this->ids['Contact']['individual'],
-      'sequential' => 1,
-    ]);
+    $contribution = Contribution::get(FALSE)
+      ->addSelect('trxn_id')
+      ->addWhere('contact_id', '=', $this->ids['Contact']['individual'])
+      ->execute()->single();
 
     // Reset session as this would come in from the sage server.
     CRM_Core_Session::singleton()->reset();
@@ -170,11 +164,10 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
       'is_recur' => TRUE,
     ]);
 
-    $contribution = $this->callAPISuccess('Contribution', 'get', [
-      'return' => ['trxn_id'],
-      'contact_id' => $this->ids['Contact'],
-      'sequential' => 1,
-    ]);
+    $contribution = Contribution::get(FALSE)
+      ->addSelect('trxn_id')
+      ->addWhere('contact_id', '=', $this->ids['Contact']['individual'])
+      ->execute()->single();
 
     // Reset session as this would come in from the sage server.
     CRM_Core_Session::singleton()->reset();
@@ -197,11 +190,11 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
       ->addWhere('id', '=', $contributionRecur['id'])
       ->execute()->first();
     $this->assertNotEmpty($recur['payment_token_id']);
-    $contribution = $this->callAPISuccess('Contribution', 'repeattransaction', [
+    $contribution = civicrm_api3('Contribution', 'repeattransaction', [
       'contribution_recur_id' => $contributionRecur['id'],
       'payment_processor_id' => $this->paymentProcessorID,
     ]);
-    $this->callAPISuccess('PaymentProcessor', 'pay',  [
+    civicrm_api3('PaymentProcessor', 'pay', [
       'amount' => $this->_new['amount'],
       'currency' => $this->_new['currency'],
       'payment_processor_id' => $this->paymentProcessorID,

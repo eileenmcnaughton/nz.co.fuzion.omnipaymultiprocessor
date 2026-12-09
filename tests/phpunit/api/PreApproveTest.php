@@ -21,8 +21,9 @@ use CiviOmniPay\GuzzleHttp\Psr7\Response;
  * @group headless
  */
 class api_PreApproveTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface, HookInterface, TransactionalInterface {
-  use \Civi\Test\Api3TestTrait;
+  use \Civi\Test\EntityTrait;
   use HttpClientTestTrait;
+  use OmnipayTestTrait;
   use PaypalRestTestTrait;
 
   /**
@@ -48,14 +49,11 @@ class api_PreApproveTest extends \PHPUnit\Framework\TestCase implements Headless
 
     Civi::$statics['Omnipay_Test_Config'] = ['client' => $this->getHttpClient()];
 
-    $processor = $this->callAPISuccess('PaymentProcessor', 'create', [
-      'payment_processor_type_id' => 'omnipay_PayPal_Rest',
+    $processor = $this->createTestProcessor('PayPal_Rest', [
       'user_name' => 'abc',
       'name' => 'PayPal_Rest',
-      'password' => 'def',
-      'is_test' => 1,
     ]);
-    $preApproval = $this->callAPISuccess('PaymentProcessor', 'preapprove', [
+    $preApproval = civicrm_api3('PaymentProcessor', 'preapprove', [
       'payment_processor_id' => $processor['id'],
       'check_permissions' => TRUE,
       'amount' => 10,
@@ -103,14 +101,12 @@ class api_PreApproveTest extends \PHPUnit\Framework\TestCase implements Headless
     $this->getMockClient()->addResponse(new Response(200, [], json_encode($response)));
 
     Civi::$statics['Omnipay_Test_Config'] = ['client' => $this->getHttpClient()];
-    $processor = $this->callAPISuccess('PaymentProcessor', 'create', [
-      'payment_processor_type_id' => 'omnipay_PayPal_Rest',
+    $processor = $this->createTestProcessor('PayPal_Rest', [
       'name' => 'PayPal_Rest',
       'user_name' => 'AWzymvrczbgFT9CuhILzNXnXFyLXsxa8lacr_TJbOT4ytdRuaKnr73t1kOIdwbSTmnjTuajgKaiZCjqR',
       'password' => 'EANpVE9liVxABP173oGLic1fhoK2gixGeVCrXjR4Q_dpO2FLMMTtyYSmhhe5IZDaQaPUsmc4Jkx7CQGy',
-      'is_test' => 1,
     ]);
-    $preApproval = civicrm_api('PaymentProcessor', 'preapprove', [
+    $preApproval = civicrm_api3('PaymentProcessor', 'preapprove', [
       'payment_processor_id' => $processor['id'],
       'check_permissions' => TRUE,
       'amount' => 60,

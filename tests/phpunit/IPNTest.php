@@ -21,7 +21,7 @@ use CiviOmniPay\Symfony\Component\HttpFoundation\Request;
  * @group headless
  */
 class IPNTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface, HookInterface, TransactionalInterface {
-  use \Civi\Test\Api3TestTrait;
+  use \Civi\Test\EntityTrait;
   use OmnipayTestTrait;
 
   /**

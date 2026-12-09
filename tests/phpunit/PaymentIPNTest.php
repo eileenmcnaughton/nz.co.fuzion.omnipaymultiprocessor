@@ -1,6 +1,8 @@
 <?php
 
-use Civi\Test\Api3TestTrait;
+use Civi\Api4\Contribution;
+use Civi\Api4\Payment;
+use Civi\Test\EntityTrait;
 use Civi\Test\HeadlessInterface;
 use Civi\Test\HookInterface;
 use Civi\Test\TransactionalInterface;
@@ -20,7 +22,7 @@ use PHPUnit\Framework\TestCase;
  * @group headless
  */
 class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterface, TransactionalInterface {
-  use Api3TestTrait;
+  use EntityTrait;
   use HttpClientTestTrait;
   use OmnipayTestTrait;
 
@@ -45,17 +47,17 @@ class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterfac
    * @return int
    */
   protected function createPendingContribution(float $total): int {
-    $contactID = $this->callAPISuccess('Contact', 'create', [
+    $contactID = $this->createTestEntity('Contact', [
       'contact_type' => 'Individual',
       'first_name' => 'Partial',
       'last_name' => 'Payment',
     ])['id'];
-    return (int) $this->callAPISuccess('Contribution', 'create', [
+    return (int) $this->createTestEntity('Contribution', [
       'contact_id' => $contactID,
-      'financial_type_id' => 'Donation',
+      'financial_type_id:name' => 'Donation',
       'total_amount' => $total,
       'currency' => 'EUR',
-      'contribution_status_id' => 'Pending',
+      'contribution_status_id:name' => 'Pending',
     ])['id'];
   }
 
@@ -99,15 +101,26 @@ class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterfac
   }
 
   /**
+   * Record a payment against the contribution (e.g. an earlier partial payment).
+   *
+   * @param int $contributionID
+   * @param float $amount
+   */
+  protected function recordPayment(int $contributionID, float $amount): void {
+    Payment::create(FALSE)
+      ->setValues(['contribution_id' => $contributionID, 'total_amount' => $amount])
+      ->execute();
+  }
+
+  /**
    * @param int $contributionID
    *
    * @return array
    */
   protected function getPayments(int $contributionID): array {
-    return (array) $this->callAPISuccess('Payment', 'get', [
-      'contribution_id' => $contributionID,
-      'sequential' => 1,
-    ])['values'];
+    return Payment::get(FALSE)
+      ->addWhere('contribution_id', '=', $contributionID)
+      ->execute()->getArrayCopy();
   }
 
   /**
@@ -116,8 +129,10 @@ class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterfac
    * @return string
    */
   protected function getContributionStatus(int $contributionID): string {
-    $contribution = $this->callAPISuccess('Contribution', 'getsingle', ['id' => $contributionID]);
-    return CRM_Core_PseudoConstant::getName('CRM_Contribute_BAO_Contribution', 'contribution_status_id', $contribution['contribution_status_id']);
+    return Contribution::get(FALSE)
+      ->addSelect('contribution_status_id:name')
+      ->addWhere('id', '=', $contributionID)
+      ->execute()->single()['contribution_status_id:name'];
   }
 
   /**
@@ -127,10 +142,7 @@ class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterfac
   public function testRemainingBalanceIsRecordedNotTheFullTotal(): void {
     $processor = $this->createTestProcessor('Mollie');
     $contributionID = $this->createPendingContribution(155);
-    $this->callAPISuccess('Payment', 'create', [
-      'contribution_id' => $contributionID,
-      'total_amount' => 55,
-    ]);
+    $this->recordPayment($contributionID, 55);
 
     $this->sendMollieNotification((int) $processor['id'], $contributionID, '100.00');
 
@@ -163,10 +175,7 @@ class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterfac
   public function testRepeatedNotificationIsRecordedOnce(): void {
     $processor = $this->createTestProcessor('Mollie');
     $contributionID = $this->createPendingContribution(155);
-    $this->callAPISuccess('Payment', 'create', [
-      'contribution_id' => $contributionID,
-      'total_amount' => 55,
-    ]);
+    $this->recordPayment($contributionID, 55);
 
     $this->sendMollieNotification((int) $processor['id'], $contributionID, '50.00');
     $this->sendMollieNotification((int) $processor['id'], $contributionID, '50.00');
@@ -201,10 +210,7 @@ class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterfac
   public function testOtherCurrencyIsNotRecorded(): void {
     $processor = $this->createTestProcessor('Mollie');
     $contributionID = $this->createPendingContribution(155);
-    $this->callAPISuccess('Payment', 'create', [
-      'contribution_id' => $contributionID,
-      'total_amount' => 55,
-    ]);
+    $this->recordPayment($contributionID, 55);
 
     $this->sendMollieNotification((int) $processor['id'], $contributionID, '100.00', 'USD');
 

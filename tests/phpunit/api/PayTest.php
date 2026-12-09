@@ -21,8 +21,9 @@ use CiviOmniPay\GuzzleHttp\Psr7\Response;
  * @group headless
  */
 class api_PayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface, HookInterface, TransactionalInterface {
-  use \Civi\Test\Api3TestTrait;
+  use \Civi\Test\EntityTrait;
   use HttpClientTestTrait;
+  use OmnipayTestTrait;
 
   public function setUpHeadless() {
     // Civi\Test has many helpers, like install(), uninstall(), sql(), and sqlFile().
@@ -39,7 +40,7 @@ class api_PayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterfa
    */
   public function testPayRest() {
 
-    $contact = $this->callAPISuccess('Contact', 'create', ['first_name' => 'Xena', 'last_name' => 'Warrior Princess', 'contact_type' => 'Individual']);
+    $contact = $this->createTestEntity('Contact', ['first_name' => 'Xena', 'last_name' => 'Warrior Princess', 'contact_type' => 'Individual']);
     $this->addMockTokenResponse();
     $responseArr1 = [
       'id' => 'B-2L159413TW638025H',
@@ -57,14 +58,11 @@ class api_PayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterfa
 
     Civi::$statics['Omnipay_Test_Config'] = ['client' => $this->getHttpClient()];
 
-    $processor = $this->callAPISuccess('PaymentProcessor', 'create', [
-      'payment_processor_type_id' => 'omnipay_PayPal_Rest',
+    $processor = $this->createTestProcessor('PayPal_Rest', [
       'name' => 'PayPal_Rest',
       'user_name' => 'abc',
-      'password' => 'def',
-      'is_test' => 1,
     ]);
-    $result = $this->callAPISuccess('PaymentProcessor', 'pay', [
+    $result = civicrm_api3('PaymentProcessor', 'pay', [
       'payment_processor_id' => $processor['id'],
       'check_permissions' => TRUE,
       'amount' => 10,

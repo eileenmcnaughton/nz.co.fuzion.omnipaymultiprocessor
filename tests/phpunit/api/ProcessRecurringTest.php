@@ -5,6 +5,8 @@ use Civi\Test\HeadlessInterface;
 use Civi\Test\HookInterface;
 use Civi\Test\TransactionalInterface;
 use CiviOmniPay\GuzzleHttp\Psr7\Response;
+use Civi\Api4\Contribution;
+use Civi\Api4\ContributionRecur;
 
 /**
  * FIXME - Add test description.
@@ -21,8 +23,9 @@ use CiviOmniPay\GuzzleHttp\Psr7\Response;
  * @group headless
  */
 class api_ProcessRecurringTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface, HookInterface, TransactionalInterface {
-  use \Civi\Test\Api3TestTrait;
+  use \Civi\Test\EntityTrait;
   use HttpClientTestTrait;
+  use OmnipayTestTrait;
   use PaypalRestTestTrait;
 
   /**
@@ -49,47 +52,48 @@ class api_ProcessRecurringTest extends \PHPUnit\Framework\TestCase implements He
     $this->getMockClient()->addResponse(new Response(201, [], json_encode($response)));
     Civi::$statics['Omnipay_Test_Config'] = ['client' => $this->getHttpClient()];
 
-    $contact = $this->callAPISuccess('Contact', 'create', ['first_name' => 'Xena', 'last_name' => 'Warrior Princess', 'contact_type' => 'Individual']);
+    $contact = $this->createTestEntity('Contact', ['first_name' => 'Xena', 'last_name' => 'Warrior Princess', 'contact_type' => 'Individual']);
 
-    $processor = $this->callAPISuccess('PaymentProcessor', 'create', [
-      'payment_processor_type_id' => 'omnipay_PayPal_Rest',
+    $processor = $this->createTestProcessor('PayPal_Rest', [
       'name' => 'PayPal_Rest',
       'user_name' => 'ABC',
       'password' => 'DEF',
-      'is_test' => 1,
-      'is_active' => 1,
+      'is_active' => TRUE,
     ]);
-    $paymentToken = $this->callAPISuccess('PaymentToken', 'create', [
+    $paymentToken = $this->createTestEntity('PaymentToken', [
       'payment_processor_id' => $processor['id'],
       'token' => 'B-ABCDEFGHTW638025H',
       'contact_id' => $contact['id'],
     ]);
 
-    $contributionRecur = $this->callAPISuccess('ContributionRecur', 'create', [
+    $contributionRecur = $this->createTestEntity('ContributionRecur', [
       'payment_processor_id' => $processor['id'],
       'next_sched_contribution_date' => 'today',
       'contact_id' => $contact['id'],
       'frequency_interval' => 1,
       'frequency_unit' => 'month',
       'amount' => 10,
-      'contribution_status_id' => 'Pending',
+      'contribution_status_id:name' => 'Pending',
       'is_test' => TRUE,
       'payment_token_id' => $paymentToken['id'],
     ]);
 
-    $this->callAPISuccess('Contribution', 'create', [
+    $this->createTestEntity('Contribution', [
       'total_amount' => 10,
       'contact_id' => $contact['id'],
-      'financial_type_id' => 'Donation',
-      'contribution_status_id' => 'Completed',
+      'financial_type_id:name' => 'Donation',
+      'contribution_status_id:name' => 'Completed',
       'is_test' => TRUE,
       'contribution_recur_id' => $contributionRecur['id'],
       'payment_processor_id' => $processor['id'],
       'receive_date' => '1 month ago',
     ]);
-    $this->callAPISuccess('ContributionRecur', 'create', ['id' => $contributionRecur['id'], 'next_sched_contribution_date' => 'today']);
+    ContributionRecur::update(FALSE)
+      ->addWhere('id', '=', $contributionRecur['id'])
+      ->addValue('next_sched_contribution_date', 'today')
+      ->execute();
 
-    $result = $this->callAPISuccess('Job', 'process_recurring', [])['values'];
+    $result = civicrm_api3('Job', 'process_recurring', [])['values'];
     $this->assertEquals(1, count($result['success']), print_r($result, 1));
 
     $outbound = $this->getRequestBodies();
@@ -100,16 +104,18 @@ class api_ProcessRecurringTest extends \PHPUnit\Framework\TestCase implements He
     $this->assertEquals(['billing' => ['billing_agreement_id' => 'B-ABCDEFGHTW638025H']], $paymentRequest['payer']['funding_instruments'][0]);
     $this->assertEquals(['total' => '10.00', 'currency' => 'USD'], $paymentRequest['transactions'][0]['amount']);
 
-    $contributionRecur = $this->callAPISuccessGetSingle('ContributionRecur', ['id' => $contributionRecur['id']]);
+    $contributionRecur = ContributionRecur::get(FALSE)
+      ->addWhere('id', '=', $contributionRecur['id'])
+      ->execute()->single();
     //$this->assertEquals(strtotime('+ 1 month'), strtotime($contributionRecur['next_sched_contribution_date']));
     $this->assertEquals(0, $contributionRecur['failure_count']);
-    $contributions = $this->callAPISuccess('Contribution', 'get', [
-      'contribution_recur_id' => $contributionRecur['id'],
-      'is_test' => TRUE,
-      'options' => ['sort' => 'receive_date DESC']
-    ]);
-    $this->assertEquals(2, $contributions['count']);
-    $this->assertEquals($paymentRequest['transactions'][0]['invoice_number'], reset($contributions['values'])['id'], print_r($paymentRequest, 1) . print_r($this->callAPISuccess('Contribution', 'get', ['is_test' => ''])));
+    $contributions = Contribution::get(FALSE)
+      ->addWhere('contribution_recur_id', '=', $contributionRecur['id'])
+      ->addWhere('is_test', '=', TRUE)
+      ->addOrderBy('receive_date', 'DESC')
+      ->execute();
+    $this->assertCount(2, $contributions);
+    $this->assertEquals($paymentRequest['transactions'][0]['invoice_number'], $contributions->first()['id'], print_r($paymentRequest, TRUE));
   }
 
   public function getRequestBody() {
