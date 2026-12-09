@@ -169,19 +169,26 @@ class api_PayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterfa
       'name' => 'PayPal_Rest',
       'user_name' => 'abc',
     ]);
-    $result = civicrm_api3('PaymentProcessor', 'pay', array_merge([
-      'payment_processor_id' => $processor['id'],
-      'amount' => 10,
-      'currency' => 'USD',
-      'component' => 'contribute',
-      'qfKey' => 'blah',
-      'email' => 'blah@example.org',
-      'token' => 'PAY-79M30569TN7125128LQGYFLI',
-      'PayerID' => 'ARDXQC3Z9AR7E',
-      'contactID' => $contact['id'],
-      'contribution_id' => 1,
-      'description' => 'One off payment',
-    ], $params))['values'][0];
+    try {
+      $result = civicrm_api3('PaymentProcessor', 'pay', array_merge([
+        'payment_processor_id' => $processor['id'],
+        'amount' => 10,
+        'currency' => 'USD',
+        'component' => 'contribute',
+        'qfKey' => 'blah',
+        'email' => 'blah@example.org',
+        'token' => 'PAY-79M30569TN7125128LQGYFLI',
+        'PayerID' => 'ARDXQC3Z9AR7E',
+        'contactID' => $contact['id'],
+        'contribution_id' => 1,
+        'description' => 'One off payment',
+      ], $params))['values'][0];
+    }
+    catch (CRM_Core_Exception $e) {
+      // The api only returns a generic message - add the logged error to make failures debuggable.
+      $logged = CRM_Core_DAO::singleValueQuery("SELECT CONCAT(message, ' ', context) FROM civicrm_system_log WHERE message LIKE 'unknown processor error%' ORDER BY id DESC LIMIT 1");
+      throw new CRM_Core_Exception($e->getMessage() . ($logged ? ' [logged: ' . $logged . ']' : ''), 0, [], $e);
+    }
 
     if (empty($params['payment_action'])) {
       // Completing the checkout payment just sends the payer id.
