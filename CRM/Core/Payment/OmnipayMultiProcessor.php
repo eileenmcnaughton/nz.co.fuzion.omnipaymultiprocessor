@@ -1321,13 +1321,8 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
    * @throws \CRM_Core_Exception
    */
   private function isTransparentRedirect() {
-    $paymentType = civicrm_api3('option_value', 'getsingle', [
-      'value' => $this->_paymentProcessor['payment_type'],
-      'option_group_id' => 'payment_type',
-    ]);
-    if ($paymentType['name'] == 'credit_card_off_site_post') {
-      return TRUE;
-    }
+    // Payment type 3 = credit card details posted off-site (e.g. Cybersource).
+    return (int) $this->_paymentProcessor['payment_type'] === 3;
   }
 
   /**

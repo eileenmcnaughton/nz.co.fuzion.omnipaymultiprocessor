@@ -61,4 +61,16 @@ class BillingFieldsTest extends TestCase implements HeadlessInterface, HookInter
     $this->assertTrue(TRUE);
   }
 
+  /**
+   * Payment type labels no longer come from an option group.
+   *
+   * Sage Pay Server is type 3 - credit card details posted off-site.
+   *
+   * @see https://github.com/eileenmcnaughton/nz.co.fuzion.omnipaymultiprocessor/issues/196
+   */
+  public function testPaymentTypeLabel(): void {
+    $processor = new CRM_Core_Payment_OmnipayMultiProcessor('live', $this->processor);
+    $this->assertEquals('Credit Card', $processor->getPaymentTypeLabel());
+  }
+
 }

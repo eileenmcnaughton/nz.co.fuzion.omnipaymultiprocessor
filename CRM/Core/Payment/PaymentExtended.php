@@ -256,11 +256,8 @@ abstract class CRM_Core_Payment_PaymentExtended extends CRM_Core_Payment {
    */
   public function getPaymentTypeLabel() {
     if (!isset($this->payment_type_label)) {
-      $this->payment_type_label = civicrm_api3('OptionValue', 'getvalue', [
-        'option_group_id' => 'payment_type',
-        'return' => 'label',
-        'value' => $this->_paymentProcessor['payment_type'],
-      ]);
+      // 1 = credit card, 2 = direct debit, 3 = credit card posted off-site (transparent redirect).
+      $this->payment_type_label = ((int) $this->_paymentProcessor['payment_type'] === 2) ? ts('Direct Debit') : ts('Credit Card');
     }
     return $this->payment_type_label;
   }
@@ -442,8 +439,8 @@ abstract class CRM_Core_Payment_PaymentExtended extends CRM_Core_Payment {
    * @throws CRM_Core_Exception
    */
   public function getPaymentFormFields() {
-    $paymentType = civicrm_api3('option_value', 'getvalue', ['value' => $this->_paymentProcessor['payment_type'], 'option_group_id' => 'payment_type', 'return' => 'name']);
-    $fn = 'get' . str_replace(' ', '', ucwords(str_replace('_', ' ', $paymentType))) . 'FormFields';
+    $paymentTypes = [1 => 'CreditCard', 2 => 'DirectDebit', 3 => 'CreditCardOffSitePost'];
+    $fn = 'get' . ($paymentTypes[(int) $this->_paymentProcessor['payment_type']] ?? 'CreditCard') . 'FormFields';
     if ($fn === 'getCreditCardFormFields' && $this->_paymentProcessor['billing_mode'] == 4) {
       //@todo this is a traditional off-site processor
       return [];
