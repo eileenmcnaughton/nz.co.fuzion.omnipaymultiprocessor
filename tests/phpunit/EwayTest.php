@@ -85,6 +85,22 @@ class EwayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterface,
   }
 
   /**
+   * Test that a zero amount payment returns payment_status as well as payment_status_id.
+   *
+   * Core relies on payment_status (not just payment_status_id) to decide whether
+   * the payment completed.
+   *
+   * @see https://github.com/eileenmcnaughton/nz.co.fuzion.omnipaymultiprocessor/issues/317
+   */
+  public function testDoPaymentZeroAmountReturnsPaymentStatus(): void {
+    $processor = $this->createTestProcessor('Eway_RapidDirect');
+    $params = ['amount' => 0];
+    $result = \Civi\Payment\System::singleton()->getById($processor['id'])->doPayment($params);
+    $this->assertEquals('Completed', $result['payment_status']);
+    $this->assertEquals(CRM_Core_PseudoConstant::getKey('CRM_Contribute_BAO_Contribution', 'contribution_status_id', 'Completed'), $result['payment_status_id']);
+  }
+
+  /**
    * Test submitting a contribution page for a single payment.
    */
   public function testSubmitContributionPageEncrypted() {
