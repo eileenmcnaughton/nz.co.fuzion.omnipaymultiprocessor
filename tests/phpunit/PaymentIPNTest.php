@@ -157,6 +157,14 @@ class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterfac
   }
 
   /**
+   * Mollie's Omnipay driver has refund(), so the processor should say it supports refunds.
+   */
+  public function testMollieSupportsRefund(): void {
+    $processor = $this->createTestProcessor('Mollie');
+    $this->assertTrue(\Civi\Payment\System::singleton()->getById($processor['id'])->supports('Refund'));
+  }
+
+  /**
    * A gateway that does not get its 200 sends the notification again. The second
    * one must not add a second payment for the same transaction.
    */
