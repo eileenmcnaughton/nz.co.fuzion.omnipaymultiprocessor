@@ -13,7 +13,7 @@ function civicrm_api3_payment_notification_create($params) {
     $log = civicrm_api3('system_log', 'getsingle', ['id' => $params['system_log_id'], 'return' => 'context, message']);
     $params = json_decode($log['context'], TRUE);
   }
-  if (empty($params['processor_id']) && stristr($log['message'], 'processor_id=')) {
+  if (empty($params['processor_id']) && !empty($log['message']) && stristr($log['message'], 'processor_id=')) {
     $parts = explode('processor_id=', $log['message']);
     $params['processor_id'] = array_pop($parts);
   }
