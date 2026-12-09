@@ -1614,6 +1614,18 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
   }
 
   /**
+   * Can this processor be pre-approved through the PaymentProcessor.preapprove api?
+   *
+   * That api is open to anonymous users so processor types must opt in via the
+   * 'preapprove_via_api' metadata - only those whose javascript needs it (PayPal Checkout).
+   *
+   * @return bool
+   */
+  public function isPreApproveViaApi(): bool {
+    return (bool) $this->getProcessorTypeMetadata('preapprove_via_api');
+  }
+
+  /**
    * Get metadata for a processor entity.
    *
    * @param string $parameter

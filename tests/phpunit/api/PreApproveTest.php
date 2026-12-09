@@ -139,4 +139,51 @@ class api_PreApproveTest extends \PHPUnit\Framework\TestCase implements Headless
     ], $this->getRequestURLs());
     }
 
+  /**
+   * Card details can't be sent to the preapprove api.
+   */
+  public function testPreApproveRejectsCardDetails(): void {
+    $processor = $this->createTestProcessor('PayPal_Rest', ['name' => 'PayPal_Rest']);
+    $this->assertPreApproveRejected((int) $processor['id'], 'Card details cannot be submitted to preapprove', [
+      'credit_card_number' => '4111111111111111',
+      'cvv2' => '123',
+    ]);
+  }
+
+  /**
+   * Only processor types that opt in can be pre-approved through the api.
+   */
+  public function testPreApproveRejectsProcessorTypeNotUsingApi(): void {
+    $processor = $this->createTestProcessor('Eway_RapidDirect');
+    $this->assertPreApproveRejected((int) $processor['id'], 'This payment processor does not support preapprove');
+  }
+
+  /**
+   * Inactive processors can't be pre-approved through the api.
+   */
+  public function testPreApproveRejectsInactiveProcessor(): void {
+    $processor = $this->createTestProcessor('PayPal_Rest', ['name' => 'PayPal_Rest', 'is_active' => FALSE]);
+    $this->assertPreApproveRejected((int) $processor['id'], 'This payment processor does not support preapprove');
+  }
+
+  /**
+   * @param int $processorID
+   * @param string $expectedMessage
+   * @param array $params
+   */
+  protected function assertPreApproveRejected(int $processorID, string $expectedMessage, array $params = []): void {
+    try {
+      civicrm_api3('PaymentProcessor', 'preapprove', array_merge([
+        'payment_processor_id' => $processorID,
+        'amount' => 10,
+        'currency' => 'USD',
+        'qfKey' => 'blah',
+      ], $params));
+      $this->fail('preapprove should have been rejected');
+    }
+    catch (CRM_Core_Exception $e) {
+      $this->assertSame($expectedMessage, $e->getMessage());
+    }
+  }
+
 }

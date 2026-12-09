@@ -78,6 +78,8 @@ return [
     'metadata' => [
       'suppress_submit_button' => 1,
       'supports_preapproval' => 1,
+      // PayPal Checkout's javascript gets its token from the PaymentProcessor.preapprove api.
+      'preapprove_via_api' => 1,
       'payment_fields' => ['payment_token', 'PayerID', 'post_authorize'],
       'pass_through_fields' => [
         'referrerCode' => 'CiviCRM_SP',
