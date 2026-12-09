@@ -275,6 +275,45 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
   }
 
   /**
+   * Check a completed payment charged the amount and currency we asked for.
+   *
+   * When completing a payment the amount was agreed earlier, outside our
+   * control - PayPal Checkout has the amount approved in the browser, and
+   * completing the payment charges whatever was approved. So check what the
+   * gateway reports it charged before treating the payment as complete.
+   * (Recurring & other server initiated charges send the amount from here so
+   * are not checked.)
+   *
+   * Currently this only checks the PayPal REST response format
+   * (transactions[0].amount). Other gateways' responses are not checked here
+   * as they do not all report the amount, or report it in the same units.
+   *
+   * @param \CiviOmniPay\Omnipay\Common\Message\ResponseInterface $response
+   * @param array $params
+   *
+   * @throws \Civi\Payment\Exception\PaymentProcessorException
+   */
+  protected function validateCompletedPaymentAmount($response, array $params): void {
+    $data = $response->getData();
+    if (!is_array($data) || !isset($data['transactions'][0]['amount']['total'])) {
+      return;
+    }
+    $reportedAmount = $data['transactions'][0]['amount']['total'];
+    $reportedCurrency = $data['transactions'][0]['amount']['currency'] ?? NULL;
+    $expectedCurrency = $this->getCurrency($params);
+    $isCurrencyMismatch = $reportedCurrency && strtoupper($reportedCurrency) !== strtoupper((string) $expectedCurrency);
+    if ($isCurrencyMismatch || abs((float) $reportedAmount - (float) $params['amount']) >= 0.005) {
+      $this->handleError('alert', 'payment amount does not match the amount requested', [
+        'expected_amount' => $params['amount'],
+        'expected_currency' => $expectedCurrency,
+        'reported_amount' => $reportedAmount,
+        'reported_currency' => $reportedCurrency,
+        'transaction_reference' => $response->getTransactionReference(),
+      ]);
+    }
+  }
+
+  /**
    * Does this processor support refunds?
    *
    * Generic for any Omnipay gateway that exposes a refund() method
@@ -1801,6 +1840,11 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
     $response = $this->gateway->$action($this->getCreditCardOptions(array_merge($params, ['cardTransactionType' => 'continuous'])))
       ->send();
     $this->logHttpTraffic();
+    if ($action === 'completePurchase' && $response->isSuccessful()) {
+      // Completing a payment that was approved in the browser (e.g PayPal Checkout)
+      // charges whatever amount was approved there - check it is what we asked for.
+      $this->validateCompletedPaymentAmount($response, $params);
+    }
     return $response;
   }
 

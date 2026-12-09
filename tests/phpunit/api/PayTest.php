@@ -107,6 +107,83 @@ class api_PayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterfa
 
   }
 
+  /**
+   * A PayPal Checkout payment charging the requested amount is completed.
+   */
+  public function testPayRestCheckoutAmountMatches(): void {
+    $result = $this->payRestCheckout('10.00');
+    $this->assertEquals('Completed', $result['payment_status']);
+  }
+
+  /**
+   * A PayPal Checkout payment charging less than the requested amount is not completed.
+   *
+   * The amount is approved in the browser, so completing the payment charges
+   * whatever was approved there.
+   */
+  public function testPayRestCheckoutAmountMismatchIsRejected(): void {
+    try {
+      $this->payRestCheckout('0.01');
+      $this->fail('A payment for less than the requested amount should not succeed');
+    }
+    catch (CRM_Core_Exception $e) {
+      $this->assertCount(1, \Civi\Api4\SystemLog::get(FALSE)
+        ->addWhere('message', '=', 'payment amount does not match the amount requested')
+        ->execute());
+    }
+  }
+
+  /**
+   * Server initiated token payments (e.g. recurring charges) are not checked.
+   *
+   * We send the amount for these, so it can't have been changed in the browser.
+   */
+  public function testPayRestTokenPurchaseAmountNotChecked(): void {
+    $result = $this->payRestCheckout('0.01', ['payment_action' => 'purchase']);
+    $this->assertEquals('Completed', $result['payment_status']);
+  }
+
+  /**
+   * Complete a one-off PayPal Checkout payment of 10 USD.
+   *
+   * @param string $chargedAmount
+   *   The amount PayPal reports as charged.
+   * @param array $params
+   *   Additional parameters for the payment.
+   *
+   * @return array
+   */
+  protected function payRestCheckout(string $chargedAmount, array $params = []): array {
+    $contact = $this->createTestEntity('Contact', ['first_name' => 'Xena', 'last_name' => 'Warrior Princess', 'contact_type' => 'Individual']);
+    $this->addMockTokenResponse();
+    $this->getMockClient()->addResponse(new Response(200, [], str_replace('"total":"10.00"', '"total":"' . $chargedAmount . '"', $this->getRequest2())));
+    Civi::$statics['Omnipay_Test_Config'] = ['client' => $this->getHttpClient()];
+
+    $processor = $this->createTestProcessor('PayPal_Rest', [
+      'name' => 'PayPal_Rest',
+      'user_name' => 'abc',
+    ]);
+    $result = civicrm_api3('PaymentProcessor', 'pay', array_merge([
+      'payment_processor_id' => $processor['id'],
+      'amount' => 10,
+      'currency' => 'USD',
+      'component' => 'contribute',
+      'qfKey' => 'blah',
+      'email' => 'blah@example.org',
+      'token' => 'PAY-79M30569TN7125128LQGYFLI',
+      'PayerID' => 'ARDXQC3Z9AR7E',
+      'contactID' => $contact['id'],
+      'contribution_id' => 1,
+      'description' => 'One off payment',
+    ], $params))['values'][0];
+
+    if (empty($params['payment_action'])) {
+      // Completing the checkout payment just sends the payer id.
+      $this->assertEquals(['payer_id' => 'ARDXQC3Z9AR7E'], json_decode($this->getRequestBodies()[1], TRUE));
+    }
+    return $result;
+  }
+
   protected function addMockTokenResponse() {
     $this->getMockClient()->addResponse(new Response(200, [],
       '{"scope":"https://api.paypal.com/v1/payments/.* https://uri.paypal.com/services/payments/refund https://uri.paypal.com/services/applications/webhooks https://uri.paypal.com/services/payments/payment/authcapture https://uri.paypal.com/payments/payouts https://api.paypal.com/v1/vault/credit-card/.* https://uri.paypal.com/services/disputes/read-seller https://uri.paypal.com/services/subscriptions https://uri.paypal.com/services/disputes/read-buyer https://api.paypal.com/v1/vault/credit-card openid https://uri.paypal.com/services/disputes/update-seller https://uri.paypal.com/services/payments/realtimepayment",
