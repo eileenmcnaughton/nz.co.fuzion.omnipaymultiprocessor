@@ -967,11 +967,7 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
         if ($this->getLock() && $this->contribution['contribution_status_id:name'] !== 'Completed') {
           $this->gatewayConfirmContribution($response);
           $trxnReference = $response->getTransactionReference();
-          civicrm_api3('contribution', 'completetransaction', [
-            'id' => $this->transaction_id,
-            'trxn_id' => $trxnReference,
-            'payment_processor_id' => $params['processor_id'],
-          ]);
+          $this->recordPayment($response, $trxnReference, (int) $params['processor_id']);
           if (!empty($this->contribution['contribution_recur_id']) && $trxnReference) {
             $this->updatePaymentTokenWithAnyExtraData($trxnReference);
           }
@@ -1007,6 +1003,109 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
 
     $_REQUEST = $originalRequest;
     $this->redirectOrExit('fail', $response);
+  }
+
+  /**
+   * Record the payment the gateway has confirmed against the contribution.
+   *
+   * The payment is recorded for the amount the gateway reports, so the
+   * contribution is only completed once the amount actually paid covers the
+   * balance. Payment.create calls completeOrder() at that point, so receipts
+   * and membership / participant updates happen as before.
+   *
+   * Not every Omnipay response reports the amount (getAmount() is on the
+   * request in Omnipay; only some drivers, such as Mollie, add it to the
+   * response). Where it is not reported, the payment is taken to cover the
+   * outstanding balance - which is what completetransaction did.
+   *
+   * @param \CiviOmniPay\Omnipay\Common\Message\ResponseInterface $response
+   * @param string|null $trxnReference
+   * @param int $paymentProcessorID
+   *
+   * @throws \CRM_Core_Exception
+   */
+  protected function recordPayment($response, ?string $trxnReference, int $paymentProcessorID): void {
+    $contribution = Contribution::get(FALSE)
+      ->addSelect('balance_amount', 'currency', 'trxn_id', 'contribution_status_id:name', 'contribution_recur_id', 'contribution_page_id.is_email_receipt', 'contribution_recur_id.is_email_receipt')
+      ->addWhere('id', '=', $this->transaction_id)
+      ->execute()->single();
+
+    $reportedAmount = method_exists($response, 'getAmount') ? $response->getAmount() : NULL;
+    $reportedCurrency = method_exists($response, 'getCurrency') ? $response->getCurrency() : NULL;
+
+    if ($reportedCurrency && strtoupper($reportedCurrency) !== strtoupper((string) $contribution['currency'])) {
+      // Payments are recorded in the contribution's currency without conversion.
+      throw new CRM_Core_Exception(E::ts('Payment for contribution %1 was reported in %2 but the contribution is in %3. The payment has not been recorded.', [
+        1 => $this->transaction_id,
+        2 => $reportedCurrency,
+        3 => $contribution['currency'],
+      ]));
+    }
+
+    $amount = ($reportedAmount === NULL || $reportedAmount === '') ? (float) $contribution['balance_amount'] : (float) $reportedAmount;
+    if ($amount <= 0) {
+      throw new CRM_Core_Exception(E::ts('No payment amount to record for contribution %1.', [1 => $this->transaction_id]));
+    }
+    if (abs($amount - (float) $contribution['balance_amount']) >= 0.005) {
+      Civi::log()->warning('Omnipay: payment of {amount} {currency} reported for contribution {id} which has an outstanding balance of {balance}.', [
+        'amount' => $amount,
+        'currency' => $contribution['currency'],
+        'id' => $this->transaction_id,
+        'balance' => $contribution['balance_amount'],
+      ]);
+    }
+
+    // A gateway that does not get a 200 back will notify again. Once the
+    // contribution is Completed that is caught before we get here, but not
+    // if it is still Partially paid.
+    if ($trxnReference && \Civi\Api4\Payment::get(FALSE)
+      ->addWhere('contribution_id', '=', $this->transaction_id)
+      ->addWhere('trxn_id', '=', $trxnReference)
+      ->selectRowCount()
+      ->execute()->count()) {
+      return;
+    }
+
+    \Civi\Api4\Payment::create(FALSE)
+      ->setNotificationForCompleteOrder($this->isEmailReceipt($contribution))
+      ->setValues([
+        'contribution_id' => (int) $this->transaction_id,
+        'total_amount' => $amount,
+        'trxn_id' => $trxnReference,
+        'payment_processor_id' => $paymentProcessorID,
+      ])
+      ->execute();
+
+    if ($trxnReference && $contribution['contribution_status_id:name'] !== 'Partially paid') {
+      // completetransaction replaced the contribution trxn_id with the gateway
+      // reference, whereas Payment.create appends it. Keep the previous behaviour
+      // so that pre-redirect data stored there (e.g. Sage Pay) is not left behind.
+      Contribution::update(FALSE)
+        ->addWhere('id', '=', $this->transaction_id)
+        ->addValue('trxn_id', $trxnReference)
+        ->execute();
+    }
+  }
+
+  /**
+   * Should a receipt be sent when the payment completes the contribution.
+   *
+   * completetransaction left this to completeOrder(), which uses the recurring
+   * contribution's setting, then the contribution page's, defaulting to TRUE.
+   * Payment.create always sends unless told otherwise, so work it out the same way.
+   *
+   * @param array $contribution
+   *
+   * @return bool
+   */
+  private function isEmailReceipt(array $contribution): bool {
+    if (!empty($contribution['contribution_recur_id'])) {
+      return (bool) $contribution['contribution_recur_id.is_email_receipt'];
+    }
+    if (isset($contribution['contribution_page_id.is_email_receipt'])) {
+      return (bool) $contribution['contribution_page_id.is_email_receipt'];
+    }
+    return TRUE;
   }
 
   /**
