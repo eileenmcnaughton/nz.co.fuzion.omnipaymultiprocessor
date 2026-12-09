@@ -162,7 +162,9 @@ class api_PayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterfa
   protected function payRestCheckout(string $chargedAmount, array $params = []): array {
     $contact = $this->createTestEntity('Contact', ['first_name' => 'Xena', 'last_name' => 'Warrior Princess', 'contact_type' => 'Individual']);
     $this->addMockTokenResponse();
-    $this->getMockClient()->addResponse(new Response(200, [], str_replace('"total":"10.00"', '"total":"' . $chargedAmount . '"', $this->getRequest2())));
+    // PayPal returns 201 Created when a purchase creates a payment, 200 when executing an approved one.
+    $statusCode = empty($params['payment_action']) ? 200 : 201;
+    $this->getMockClient()->addResponse(new Response($statusCode, [], str_replace('"total":"10.00"', '"total":"' . $chargedAmount . '"', $this->getRequest2())));
     Civi::$statics['Omnipay_Test_Config'] = ['client' => $this->getHttpClient()];
 
     $processor = $this->createTestProcessor('PayPal_Rest', [
