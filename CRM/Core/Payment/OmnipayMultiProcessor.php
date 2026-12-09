@@ -991,7 +991,7 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
       $this->setContributionReference(array_pop($q));
       if (!civicrm_api3('Contribution', 'getcount', [
         'id' => $this->transaction_id,
-        'contribution_status_id' => ['IN' => ['Completed', 'Pending']],
+        'contribution_status_id' => ['IN' => ['Completed', 'Pending', 'Partially paid']],
       ])) {
         $this->redirectOrExit('fail', $response);
       }
@@ -1228,7 +1228,7 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
         $userMsg = E::ts('Your payment was not successful. Please try again');
         CRM_Core_Session::setStatus($userMsg);
         $redirectUrl = $this->getStoredUrl('fail');
-        if (!$redirectUrl && method_exists($response, 'invalid')) {
+        if (!$redirectUrl && $response && method_exists($response, 'invalid')) {
           $response->invalid($redirectUrl, $userMsg);
         }
         break;
