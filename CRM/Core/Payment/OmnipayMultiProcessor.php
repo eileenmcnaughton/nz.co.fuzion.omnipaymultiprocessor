@@ -287,7 +287,7 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
     try {
       $this->ensurePaymentProcessorTypeIsSet();
       $shortName = str_replace('omnipay_', '', $this->_paymentProcessor['payment_processor_type']);
-      $gatewayClass = \Omnipay\Common\Helper::getGatewayClassName($shortName);
+      $gatewayClass = \CiviOmniPay\Omnipay\Common\Helper::getGatewayClassName($shortName);
       return class_exists($gatewayClass) && method_exists($gatewayClass, 'refund');
     }
     catch (\Exception $e) {
@@ -1074,6 +1074,7 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
         'contribution_id' => (int) $this->transaction_id,
         'total_amount' => $amount,
         'trxn_id' => $trxnReference,
+        'trxn_date' => date('YmdHis'),
         'payment_processor_id' => $paymentProcessorID,
       ])
       ->execute();

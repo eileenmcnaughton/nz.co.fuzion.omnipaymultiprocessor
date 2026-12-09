@@ -165,7 +165,16 @@ class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterfac
     $payments = $this->getPayments($contributionID);
     $this->assertCount(1, $payments);
     $this->assertEquals(155, array_sum(array_column($payments, 'total_amount')));
+    $this->assertNotEmpty($payments[0]['trxn_date'], 'The payment should have a date.');
     $this->assertEquals('Completed', $this->getContributionStatus($contributionID));
+  }
+
+  /**
+   * Mollie's Omnipay driver has refund(), so the processor should say it supports refunds.
+   */
+  public function testMollieSupportsRefund(): void {
+    $processor = $this->createTestProcessor('Mollie');
+    $this->assertTrue(\Civi\Payment\System::singleton()->getById($processor['id'])->supports('Refund'));
   }
 
   /**
