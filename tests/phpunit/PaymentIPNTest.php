@@ -205,14 +205,22 @@ class PaymentIPNTest extends TestCase implements HeadlessInterface, HookInterfac
   /**
    * Payment::create ignores a currency passed to it and records it in the currency
    * of the contribution, so an amount the gateway reports in another currency
-   * is not recorded.
+   * is not recorded - the notification is reported as an error instead.
    */
   public function testOtherCurrencyIsNotRecorded(): void {
     $processor = $this->createTestProcessor('Mollie');
     $contributionID = $this->createPendingContribution(155);
     $this->recordPayment($contributionID, 55);
 
-    $this->sendMollieNotification((int) $processor['id'], $contributionID, '100.00', 'USD');
+    try {
+      $this->sendMollieNotification((int) $processor['id'], $contributionID, '100.00', 'USD');
+      $this->fail('A notification in another currency should be reported as an error');
+    }
+    catch (\Civi\Payment\Exception\PaymentProcessorException $e) {
+      // The gateway gets an error back (so the problem is logged and it will retry)
+      // rather than the notification being accepted.
+      $this->assertStringContainsString('was reported in USD but the contribution is in EUR', $e->getMessage());
+    }
 
     $payments = $this->getPayments($contributionID);
     $this->assertCount(1, $payments, 'Only the earlier payment should be recorded.');

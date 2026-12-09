@@ -110,6 +110,7 @@ class api_PreApproveTest extends \PHPUnit\Framework\TestCase implements Headless
       'payment_processor_id' => $processor['id'],
       'check_permissions' => TRUE,
       'amount' => 60,
+      'description' => 'Recurring payment',
       'qfKey' => 'blah',
       'currency' => 'USD',
       'is_recur' => TRUE,

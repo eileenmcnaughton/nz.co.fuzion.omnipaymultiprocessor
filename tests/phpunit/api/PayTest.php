@@ -77,6 +77,7 @@ class api_PayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterfa
       'contactID' => $contact['id'],
       'contributionRecurID' => 4,
       'contribution_id' => 1,
+      'description' => 'Recurring payment',
     ])['values'][0];
     $this->assertEquals('B-2L159413TW638025H', $result['token']);
 
@@ -91,7 +92,7 @@ class api_PayTest extends \PHPUnit\Framework\TestCase implements HeadlessInterfa
     $this->assertEquals('paypal', $response3['payer']['payment_method']);
     $this->assertEquals('B-2L159413TW638025H', $response3['payer']['funding_instruments'][0]['billing']['billing_agreement_id']);
     $this->assertEquals([[
-      'description' => $contact['id'] . '-1-Recurring payment',
+      'description' => 'Recurring payment',
       'amount' => ['total' => '10.00', 'currency' => 'USD'],
       'invoice_number' => '',
     ]], $response3['transactions']);

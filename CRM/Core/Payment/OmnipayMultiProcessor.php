@@ -685,8 +685,10 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
       $cardFields[$cardField] = isset($params[$civicrmField]) ? $params[$civicrmField] : '';
     }
     if (!empty($params['credit_card_exp_date'])) {
-      $cardFields['expiryMonth'] = $params['month'];
-      $cardFields['expiryYear'] = $params['year'];
+      // month & year are set by CRM_Core_Payment_Form::mapParams() on the Confirm form
+      // but not when pre-approval runs from the Main form.
+      $cardFields['expiryMonth'] = $params['month'] ?? CRM_Core_Payment_Form::getCreditCardExpirationMonth($params);
+      $cardFields['expiryYear'] = $params['year'] ?? CRM_Core_Payment_Form::getCreditCardExpirationYear($params);
     }
     return $cardFields;
   }
