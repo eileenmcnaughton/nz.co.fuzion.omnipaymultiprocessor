@@ -58,13 +58,59 @@ IMPORTANT - the name of this field must be Transaction_Prefix
 
 note - Mercanet does not support '-' characters in this prefix. Untested on other processors.
 
+## Bundled libraries (the phar)
+
+The Omnipay library, the gateway packages and their dependencies (Guzzle,
+Symfony HttpFoundation etc) are bundled into a single file:
+`dist/civicrm-omnipay@<php version>.<build date>.phar`. There is no `vendor`
+directory and nothing to `composer install` when installing the extension.
+
+How it works:
+
+* **Built from `lib/civicrm-omnipay`** - `lib/civicrm-omnipay/composer.json` and
+  `composer.lock` list the packages that go into the phar. Nothing else in the
+  extension uses composer.
+* **Namespaced** - when the phar is built every class is moved under a
+  `CiviOmniPay\` prefix, e.g. `\Omnipay\Omnipay` becomes
+  `\CiviOmniPay\Omnipay\Omnipay` and `\GuzzleHttp\Client` becomes
+  `\CiviOmniPay\GuzzleHttp\Client`. This means the bundled copies cannot clash
+  with the versions of Guzzle, Symfony or Omnipay loaded by CiviCRM, the CMS
+  (e.g. Drupal 10/11) or other extensions. Code in this extension must use the
+  prefixed names. `Psr\Log` is the exception - it is not bundled or prefixed, so
+  CiviCRM's own logger can be used.
+* **Loaded on demand** - `omnipaymultiprocessor.php` registers the `dist`
+  directory with CiviCRM's `pathload()` for the `CiviOmniPay\` namespace. The
+  phar is only opened when a `CiviOmniPay\` class is first used. If there is more
+  than one phar in `dist` the highest version is used, so only keep the current one.
+* **PHP version** - the phar is built for the lowest supported PHP version
+  (`platform.php` in `lib/civicrm-omnipay/composer.json`) and that version is the
+  start of the phar's version number.
+
+### Updating the bundled libraries
+
+1. Update `lib/civicrm-omnipay/composer.lock`, e.g.
+   `cd lib/civicrm-omnipay && composer update vendor/package --no-install`.
+   Dependabot security updates also land here.
+2. Rebuild the phar. When a change to `lib/civicrm-omnipay` is merged to master
+   the **Build phar** GitHub Action rebuilds it and opens a "Rebuild phar" pull
+   request. To build it locally run `./lib/civicrm-omnipay/lib.sh build clean`
+   from the extension directory (needs `composer` and `box`, on the PHP version
+   above) and remove the previous phar from `dist`.
+3. Check the phar matches the lock file with
+   `php lib/civicrm-omnipay/check-phar.php` - this is what the GitHub Action uses
+   to decide whether a rebuild is needed.
+
+See `lib/civicrm-omnipay/README.md` for more on the build.
+
 ## Adding support for new payment gateways
 
-* Add the required Omnipay package for your payment processor to the bundled library
-  (`cd lib/civicrm-omnipay && composer require vendor/package`) and rebuild the phar in
-  `dist/` - see `lib/civicrm-omnipay/README.md`. The extension loads its libraries from
-  that phar, not from a `vendor` directory.
-* Add a new `mgd` file in the `Metadata` directory.
+* Add the Omnipay package for the gateway to the bundled library
+  (`cd lib/civicrm-omnipay && composer require vendor/package --no-install`) and
+  rebuild the phar as above. Adding it to a site's own `composer.json` has no
+  effect - the extension only loads libraries from its phar.
+* Add a new `mgd` file in the `Metadata` directory to define the payment
+  processor type. Without this the gateway will not appear in the list of
+  payment processor types.
 
 ## Developer help
 It is possible to log http requests and responses to the civicrm_system_log table using the omnipay_developer_mode setting. This is only appropriate for developers. Output is available on the omnilog report if extended reports are installed.
