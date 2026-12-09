@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Civi\Test\EntityTrait;
 use Civi\Api4\ContributionRecur;
 use Civi\Api4\Contribution;
+use Civi\Api4\PaymentToken;
 
 /**
  * Sage pay tests for one-off payment.
@@ -201,10 +202,10 @@ class SagepayTest extends TestCase implements HeadlessInterface, HookInterface, 
       'currency' => $this->_new['currency'],
       'payment_processor_id' => $this->paymentProcessorID,
       'contribution_id' => $contribution['id'],
-      'token' => civicrm_api3('PaymentToken', 'getvalue', [
-        'id' => $recur['payment_token_id'],
-        'return' => 'token',
-      ]),
+      'token' => PaymentToken::get(FALSE)
+        ->addSelect('token')
+        ->addWhere('id', '=', $recur['payment_token_id'])
+        ->execute()->single()['token'],
       'payment_action' => 'purchase',
     ]);
 
