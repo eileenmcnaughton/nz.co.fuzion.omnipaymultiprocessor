@@ -485,12 +485,16 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
    * @throws \Civi\Payment\Exception\PaymentProcessorException
    */
   public function buildForm(&$form) {
+    $formTitle = ($form->_title) ?? self::getReferrerFormTitle();
+    if (empty($formTitle)) {
+      $formTitle = $form->getTitle();
+    }
     $regions = $this->getProcessorTypeMetadata('regions');
     $jsVariables = [
       'paymentProcessorId' => $this->_paymentProcessor['id'],
       'currency' => $form->getCurrency(),
       'is_test' => $this->_is_test,
-      'title' => $form->getTitle(),
+      'title' => $formTitle,
     ];
     $clientSideCredentials = $this->getProcessorTypeMetadata('client_side_credentials');
     if ($clientSideCredentials) {
@@ -2052,4 +2056,65 @@ class CRM_Core_Payment_OmnipayMultiProcessor extends CRM_Core_Payment_PaymentExt
     }
   }
 
+  /**
+   * Resolve the title of the referring contribution page or event from HTTP Referer.
+   *
+   * @param bool $checkPermissions
+   *   Whether to enforce API/ACL permissions when fetching the title.
+   *
+   * @return string|null
+   *   The referring form title, or NULL if it cannot be determined.
+   */
+  public static function getReferrerFormTitle(bool $checkPermissions = FALSE): ?string {
+    $referer = $_SERVER['HTTP_REFERER'] ?? '';
+    if ($referer === '') {
+      return NULL;
+    }
+
+    $parts = parse_url($referer);
+    $query = [];
+    if (!empty($parts['query'])) {
+      parse_str($parts['query'], $query);
+    }
+
+    $path = $parts['path'] ?? '';
+    $id = isset($query['id']) ? (int) $query['id'] : NULL;
+
+    // Fallback for clean/path-style URLs like .../civicrm/contribute/transact/12.
+    if ($id === NULL && preg_match('#/civicrm/(contribute/transact|event/register)/(\d+)#', $path, $m)) {
+      $id = (int) $m[2];
+    }
+
+    if ($id === NULL || $id <= 0) {
+      return NULL;
+    }
+
+    try {
+      if (str_contains($path, 'civicrm/contribute/transact') || ($query['q'] ?? '') === 'civicrm/contribute/transact') {
+        $page = \Civi\Api4\ContributionPage::get($checkPermissions)
+          ->addSelect('title')
+          ->addWhere('id', '=', $id)
+          ->execute()
+          ->first();
+        return $page['title'] ?? NULL;
+      }
+
+      if (str_contains($path, 'civicrm/event/register') || ($query['q'] ?? '') === 'civicrm/event/register') {
+        $event = \Civi\Api4\Event::get($checkPermissions)
+          ->addSelect('title')
+          ->addWhere('id', '=', $id)
+          ->execute()
+          ->first();
+        return $event['title'] ?? NULL;
+      }
+    }
+    catch (\Throwable $e) {
+      \Civi::log()->warning('Could not resolve referring form title', [
+        'id' => $id,
+        'error' => $e->getMessage(),
+      ]);
+    }
+
+    return NULL;
+  }
 }
